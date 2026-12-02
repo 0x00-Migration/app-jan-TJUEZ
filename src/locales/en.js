@@ -47,6 +47,8 @@ export default {
   paramApplied: '{name} set to {value}. It applies to the next message.',
   systemApplied: 'System prompt saved. It applies to the next message.',
   generating: 'Generating…',
+  generatingShortened: 'Generating… Your message was longer than the model can read, so only its start and end were used.',
+  shortenedNote: 'Your message was too long for the model, so only its start and end were read.',
   generated: 'Reply finished: {tokens} tokens, {speed} tokens/s.',
   stopped: 'Generation stopped.',
   genError: 'Generation failed: {error}',

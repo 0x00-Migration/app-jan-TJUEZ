@@ -47,6 +47,8 @@ export default {
   paramApplied: '{name}已设为 {value}，下一条消息起生效。',
   systemApplied: '系统提示词已保存，下一条消息起生效。',
   generating: '正在生成…',
+  generatingShortened: '正在生成…消息超过了模型能读入的长度，只使用了开头和结尾。',
+  shortenedNote: '消息太长，模型只读了它的开头和结尾。',
   generated: '回复完成：{tokens} 个 token，{speed} token/秒。',
   stopped: '已停止生成。',
   genError: '生成失败：{error}',

@@ -290,18 +290,40 @@ function renderChat() {
 // Rough token estimate, used only to keep the prompt inside the context window.
 const estimate = (text) => [...text].reduce((sum, ch) => sum + (ch.charCodeAt(0) < 128 ? 0.3 : 1), 0)
 
-function buildPrompt(messages, maxTokens) {
+// Keeps the start and the end of a text that is too long for the context window, measured in real tokens.
+async function shorten(text, tokenBudget) {
+  let keep = text.length
+  let result = text
+  for (let round = 0; round < 8; round++) {
+    const tokens = await engine.countTokens(result)
+    if (tokens <= tokenBudget) return result
+    keep = Math.max(40, Math.floor(keep * (tokenBudget / tokens) * 0.9))
+    const head = Math.ceil(keep * 0.6)
+    result = `${text.slice(0, head)}\n…\n${text.slice(text.length - (keep - head))}`
+  }
+  return result
+}
+
+// Returns the messages that fit the context window, newest first kept. A single message that alone is too long is shortened.
+async function buildPrompt(messages, maxTokens) {
   const { system } = state.settings
   const budget = model().contextLength - maxTokens - 64 - estimate(system)
   const picked = []
   let used = 0
+  let shortened = false
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i]
     used += estimate(message.content) + 8
     if (used > budget && picked.length) break
-    picked.unshift({ role: message.role, content: message.content })
+    let content = message.content
+    if (!picked.length && used > budget) {
+      content = await shorten(content, Math.max(64, Math.floor(budget) - 16))
+      shortened = content !== message.content
+    }
+    picked.unshift({ role: message.role, content })
   }
-  return system.trim() ? [{ role: 'system', content: system }, ...picked] : picked
+  const prompt = system.trim() ? [{ role: 'system', content: system }, ...picked] : picked
+  return { prompt, shortened }
 }
 
 function syncBusy() {
@@ -393,8 +415,9 @@ async function sendMessage(text, { threadId, newThread = false, params: override
     const stream = state.stream
     renderChat()
     state.abort = new AbortController()
-    setStatus(t('generating'))
-    const result = await engine.chat(buildPrompt(thread.messages, params.max_tokens), params, (partial) => {
+    const { prompt: context, shortened } = await buildPrompt(thread.messages, params.max_tokens)
+    setStatus(t(shortened ? 'generatingShortened' : 'generating'))
+    const result = await engine.chat(context, params, (partial) => {
       stream.text = partial
       if (stream.body?.isConnected) {
         stream.body.textContent = partial
@@ -409,7 +432,7 @@ async function sendMessage(text, { threadId, newThread = false, params: override
     await reloadCurrent(id)
     await refreshThreads()
     setStatus(
-      stream.cancelled ? t('stopped') : result.stopped ? t('stopped') : t('generated', { tokens: result.tokens, speed: result.speed.toFixed(1) }),
+      stream.cancelled ? t('stopped') : result.stopped ? t('stopped') : t('generated', { tokens: result.tokens, speed: result.speed.toFixed(1) }) + (shortened ? ` ${t('shortenedNote')}` : ''),
     )
     return { threadId: id, messageId: reply?.id ?? null, userMessageId: userMessage.id, reply: result.text, tokens: result.tokens, tokensPerSecond: Number(result.speed.toFixed(2)), params, stopped: result.stopped }
   } catch (error) {
