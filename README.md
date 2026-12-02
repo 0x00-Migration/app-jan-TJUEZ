@@ -2,7 +2,7 @@
 
 [Star Hunter](https://0x00.community/zh-CN/events/star-hunter/) entry: a Dopame OS port of [janhq/jan](https://github.com/janhq/jan), a local, offline ChatGPT-style assistant.
 
-- **Upstream:** janhq/jan, `web-app` 0.7.6 (commit `49a84bd`, 2026-11-18), Apache-2.0. The upstream license applies to this port; see `LICENSE` notes below.
+- **Upstream:** janhq/jan, `web-app` 0.7.6 (commit `49a84bd`, 2026-11-18), Apache-2.0. The upstream notice is kept in `LICENSE`; the other bundled works are listed in `THIRD_PARTY_NOTICES.md`.
 - **Bundled model:** Qwen2.5 0.5B Instruct, Q4_0 GGUF (428.7 MB), Apache-2.0, from <https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF>.
 - **Inference engine:** llama.cpp compiled to WebAssembly, via [wllama](https://github.com/ngxson/wllama) 4.0.0 (MIT), vendored in `src/vendor/wllama/`.
 
@@ -84,6 +84,12 @@ Search finds conversations whose *messages* contain the text (upstream's search 
 
 Every control is a native element with a name: buttons (icon buttons have `aria-label`s such as *Delete conversation: <title>*), a labelled text box for each parameter plus a labelled slider, checkboxes, tables with headers, lists and regions with names. Messages are named (*Assistant, message 4*). Conversations that have no title are named *New conversation N*, so each is distinct. Dialogs use `role="dialog"`, and everything behind an open dialog is made inert so only the dialog can be operated. Loading, generating, saved settings, exports and errors are written as text in `role="status"` lines, including a persistent *Model state: …* line. Values typed into the parameter fields are applied before a message is sent.
 
+**Tried with the real assistant.** In a Dopame OS x86_64 guest (the 2026-11-22 image, under QEMU/KVM) with a model service configured for the assistant (GLM-4.7-Flash through the OpenAI-compatible settings), I asked in plain English: *load Jan's model, send "hello" and tell me the reply*. The assistant opened Jan, found the message box and the Send button by their names, sent the message, waited for the streamed answer and reported it, including the token statistics from the *Model state* and status lines. Nothing in the app was changed for this; it works on the semantics above.
+
+| Jan after the assistant's request | The assistant's report |
+| --- | --- |
+| ![Jan with the new message and its streamed reply](docs/assistant-real-jan.png) | ![The assistant's answer](docs/assistant-real-reply.png) |
+
 ### The assistant can call the app
 
 `acde.config.jsonc` declares 19 actions (generated from `src/action-defs.js` by `bun scripts/gen-actions.js`); `src/actions.js` answers them with the same functions the buttons use, so whatever the assistant does is visible in the window. Arguments are validated before anything runs, and errors come back as `{error: {code, message}}`.
@@ -95,6 +101,8 @@ Every control is a native element with a name: buttons (icon buttons have `aria-
 | Create, rename, delete conversations | `list_conversations`, `get_conversation`, `create_conversation`, `rename_conversation`, `delete_conversation`, `delete_conversations` |
 | Change parameters | `get_parameters`, `set_parameters` |
 | New features | `export_conversation`, `import_conversation`, `list_templates`, `use_template`, `save_template`, `compare_parameters`, `run_speed_benchmark` |
+
+The Dopame OS image available at the time of writing (acdes r461) has no manager side for app actions yet (the assistant lists only its generic look / open / act tools), so I could not run the assistant against these actions on a real system; they are checked with `acdev action`, the way the assistant calls them. To be run again when the system side ships.
 
 Try them with acdev 1.2.3 (the window can be hidden with `--headless`):
 
@@ -125,4 +133,4 @@ bun scripts/gen-actions.js     # after changing src/action-defs.js
 
 ## AI tools used
 
-Claude (Anthropic) assisted with research, coding and testing of this port.
+Claude (Anthropic) assisted with research, coding and testing of this port. GLM-4.7-Flash (Zhipu AI) was the model behind the Dopame OS assistant in the test described above.
