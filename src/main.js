@@ -529,6 +529,7 @@ async function exportConversation(id) {
   } catch (error) {
     throw new AppError('export_failed', t('exportFailed', { error: messageText(error) }))
   }
+  $('#export-note').textContent = t('lastExport', { path: `${stem}.md` })
   return { markdown: `${stem}.md`, json: `${stem}.json` }
 }
 
@@ -537,7 +538,6 @@ async function exportCurrent() {
   if (!thread?.messages.length) return setStatus(t('nothingToExport'))
   try {
     const paths = await exportConversation(thread.id)
-    $('#export-note').textContent = t('lastExport', { path: paths.markdown })
     setStatus(t('exported', { path: paths.markdown }))
   } catch (error) {
     setStatus(messageText(error))

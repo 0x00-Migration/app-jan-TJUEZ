@@ -54,7 +54,7 @@ export default {
   metaStopped: 'stopped',
   backendError: 'The app backend did not respond: {error}',
   untitledN: 'New conversation {n}',
-  searchResults: '{count} conversations match "{query}"',
+  searchResults: 'Found {count} for "{query}"',
   selectMode: 'Select conversations',
   selectDone: 'Done selecting',
   selectThread: 'Select conversation: {title}',

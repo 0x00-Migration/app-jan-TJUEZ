@@ -19,43 +19,108 @@ Jan is a Tauri app: a Rust process manages models, runs a llama.cpp server and s
 
 Changes to third-party code, both in `src/vendor/wllama/index.js` (see `PATCH.md`): the Dopame OS runtime cannot `postMessage` a compiled `WebAssembly.Module` to a Worker, so the wasm bytes are sent instead and compiled in the Worker. The model is loaded from memory, because the runtime's Workers have no OPFS.
 
-Other adaptations: `confirm()`/`prompt()` do not work in this runtime, so delete and rename use in-page dialogs.
+Other adaptations: `confirm()`/`prompt()` do not work in this runtime, so delete, rename and the other questions use in-page dialogs.
 
 ## Services and how they talk
 
 Nothing is installed on the machine and nothing needs a network.
 
-- **Backend** (Bun, bundled by `acdev build`): REST on `/api/*` (models, settings, conversations, messages), JSON file storage.
+- **Backend** (Bun, bundled by `acdev build`): REST on `/api/*` (models, settings, conversations, messages, templates, benchmark history), JSON file storage.
 - **Inference**: runs in a Web Worker of the page (wllama). The backend does not talk to it.
 
 ## Core features and how to check each one
 
-1. **See the bundled model and load it.** The right panel shows *Qwen2.5 0.5B Instruct, Q4_0 · 429 MB · Apache-2.0, Bundled with the app*. Press **Load model**. The status line goes through *Loading model… part n of 5*, then *Model loaded: Qwen2.5 0.5B Instruct. Ready to chat.* and the button disappears.
-2. **Send a message and watch the reply stream in.** Type in **Message**, press **Send** (or Enter). The reply appears word by word; **Stop generating** appears while it runs. When it finishes the status line says *Reply finished: N tokens, X tokens/s* and the reply shows the parameters it used. If the model is not loaded yet it is loaded first.
+1. **See the bundled model and load it.** The right panel shows *Qwen2.5 0.5B Instruct, Q4_0 · 429 MB · Apache-2.0, Bundled with the app*, and a line *Model state: not loaded.* Press **Load model**. The line goes through *Model state: loading, part n of 5*, then *Model state: loaded (Qwen2.5 0.5B Instruct). Ready to chat.* and the button disappears.
+2. **Send a message and watch the reply stream in.** Type in **Message**, press **Send** (or Enter). The reply appears word by word; **Stop generating** appears while it runs. When it finishes the status line says *Reply finished: N tokens, X tokens/s* and the reply shows the parameters it used. If the model is not loaded yet it is loaded first. You can switch to another conversation while a reply is being written; it keeps going and is saved in the right conversation.
 3. **Create, rename and delete conversations.**
-   - **New conversation** creates one (the first message names it).
+   - **New conversation** creates one (named *New conversation N* until the first message names it).
    - The pencil button *Rename conversation: …* (or **Rename** above the chat) opens a dialog; change the title and press **Save**.
    - The cross button *Delete conversation: …* asks for confirmation; **Delete** removes it permanently.
    - Conversations survive closing and reopening the app.
-4. **Change temperature and other parameters; they take effect.** In **Parameters** set **Temperature** (number or slider), **Top P**, **Max tokens** or **System prompt**. The status line confirms (*Temperature set to 0. It applies to the next message.*) and the next reply is generated with it; each reply shows the values it used. Check: with temperature 0 the same prompt gives the same text twice; with temperature 2 it varies.
+4. **Change temperature and other parameters; they take effect.** In **Parameters** set **Temperature** (number or slider), **Top P**, **Max tokens** or **System prompt**. The status line confirms (*Temperature set to 0. It applies to the next message.*) and the next reply is generated with it; each reply shows the values it used. A value typed just before pressing Send is applied to that message. Check: with temperature 0 the same prompt gives the same text twice; with temperature 2 it varies.
 
 ## New features beyond upstream
 
-1. **Export a conversation as Markdown** (**Export as Markdown**): writes `Jan/<title>-<id>.md` into Documents and reports the path.
-2. **Search conversations** (search box above the list): matches titles and message text.
-3. **Per-reply statistics**: every reply shows the temperature, top P, token count and speed used for it.
-4. **Editable system prompt** that is saved and applied to later messages (Parameters panel).
+Checked against upstream `janhq/jan` at commit `49a84bd`: features 1–5 do not exist there (feature 6 extends an existing title search); searched `web-app/src`, the extensions, `src-tauri`, the docs and the locale files. Each one has its own steps to try it.
 
-## Accessibility for the assistant
+### 1. Export a conversation and import it again
 
-All controls are native elements with names (icon buttons have `aria-label`s), dialogs use `role="dialog"`, and state changes (loading, generating, errors, saved settings) are written as text in `role="status"` regions.
+- **Purpose:** keep a conversation outside the app, back it up, move it to another computer, or continue it later. Upstream has no chat export (users asked for one in [#6195](https://github.com/janhq/jan/issues/6195), closed as not planned) and no chat import.
+- **Export:** **Export as Markdown** writes `Documents/Jan/<title>-<id>.md` (readable) and `Documents/Jan/<title>-<id>.json` (keeps the statistics of each reply). The path is shown in the status line and in *Last export: …* under the title.
+- **Import:** **Import conversation** lists the files in `Documents/Jan` as buttons *Import file: <name>*; **Choose file…** picks any other `.md` or `.json` file. The file becomes a new conversation, which opens, and the status line says *Imported "<title>": N messages.* Markdown files only need `## You` / `## Assistant` headings (also `User`, `Jan`, `你`, `助手`), so conversations written by hand or by other tools can be brought in. A file that cannot be read gives an error in the dialog.
+- **Try it:** send a message, press **Export as Markdown**, then **Import conversation** → *Import file: …json*. A second conversation with the same messages appears.
+
+### 2. Prompt templates with fill-in fields
+
+- **Purpose:** save prompts you repeat and fill in only what changes. Upstream has persistent assistant instructions and agent skills, but no reusable user prompts with fill-in fields in normal chat ([#7019](https://github.com/janhq/jan/issues/7019) is still open).
+- **Use:** **Templates** (next to **Send**) lists the templates, with *Use template: …*, *Edit template: …*, *Delete template: …* and **New template**. Three are included (Translate, Summarize, Explain simply). Write `{field}` in a template where something should be filled in. *Use template* asks for each field, shows a live preview, and either puts the text into the message box (**Insert into message box**) or sends it (**Send**).
+- **Try it:** **Templates** → *Use template: Translate*, enter `French` and `Good morning`, press **Send**: the filled message is sent and the reply streams. Create a template with **New template**, reopen the app: it is still there.
+
+### 3. Select several conversations: delete or export together
+
+- **Purpose:** clean up or back up many conversations at once. Upstream can only delete one at a time or all of them ([#7314](https://github.com/janhq/jan/issues/7314), multi-select, closed as not planned).
+- **Use:** **Select conversations** puts a checkbox *Select conversation: …* on every conversation; **Select all** selects the ones currently listed (so it works with the search box: search a word, select all, export); **Delete selected (N)** asks for confirmation; **Export selected (N)** writes each one to `Documents/Jan`. **Done selecting** leaves the mode.
+- **Try it:** create three conversations, **Select conversations**, tick two, **Delete selected (2)** → **Delete**: *Deleted 2 conversations.* and one is left.
+
+### 4. Compare two parameter sets side by side
+
+- **Purpose:** see what temperature or Top P really change. The same prompt is answered twice with the **same random seed**, once with each set, so the only difference is the parameters. Upstream can only regenerate a reply into hidden alternatives; it has no side-by-side view.
+- **Use:** **Compare settings** (above the chat). Enter a **Prompt**, set **Set A** and **Set B** (defaults: temperature 0.2 and 1.2), press **Run comparison**. Two regions, *Reply A (temperature 0.2, top P 0.9)* and *Reply B …*, fill in one after the other with their token count and speed. **Keep reply A** / **Keep reply B** adds the prompt and that reply to the open conversation (or a new one).
+- **Try it:** run it, then set both sets to the same values and run again with the same seed: the two replies are identical, which shows the seed is applied.
+
+### 5. Speed benchmark
+
+- **Purpose:** tell how fast the model runs on this particular computer, with a fixed prompt and fixed settings (temperature 0, 96 tokens) so runs can be compared. Upstream has no such report ([#1371](https://github.com/janhq/jan/issues/1371), closed as not planned).
+- **Use:** **Speed benchmark** (Model panel) → **Run benchmark**. A row is added to a table: time, first-token delay in ms, generation speed in tokens/s, tokens and CPU cores. A line summarises the runs (best, typical, and how long a 500-token reply takes here). The history is saved by the backend; **Clear history** empties it.
+- **Try it:** press **Run benchmark** twice; two rows appear, and they are still there after reopening the app.
+
+### 6. Search inside message text
+
+Search finds conversations whose *messages* contain the text (upstream's search only looks at titles), shows how many matched (*Found N for "…"*) and shows the matching text under each hit. Try it: search for a word that only appears in a reply.
+
+## Assistant (总管) support
+
+### The assistant can operate the app
+
+Every control is a native element with a name: buttons (icon buttons have `aria-label`s such as *Delete conversation: <title>*), a labelled text box for each parameter plus a labelled slider, checkboxes, tables with headers, lists and regions with names. Messages are named (*Assistant, message 4*). Conversations that have no title are named *New conversation N*, so each is distinct. Dialogs use `role="dialog"`, and everything behind an open dialog is made inert so only the dialog can be operated. Loading, generating, saved settings, exports and errors are written as text in `role="status"` lines, including a persistent *Model state: …* line. Values typed into the parameter fields are applied before a message is sent.
+
+### The assistant can call the app
+
+`acde.config.jsonc` declares 19 actions (generated from `src/action-defs.js` by `bun scripts/gen-actions.js`); `src/actions.js` answers them with the same functions the buttons use, so whatever the assistant does is visible in the window. Arguments are validated before anything runs, and errors come back as `{error: {code, message}}`.
+
+| Core feature | Actions |
+| --- | --- |
+| Bundled model, load it | `get_status`, `list_models`, `load_model` |
+| Send a message, streamed reply | `send_message` (optional `threadId`, `newThread`, `temperature`, `top_p`, `max_tokens`; stops if the call is cancelled) |
+| Create, rename, delete conversations | `list_conversations`, `get_conversation`, `create_conversation`, `rename_conversation`, `delete_conversation`, `delete_conversations` |
+| Change parameters | `get_parameters`, `set_parameters` |
+| New features | `export_conversation`, `import_conversation`, `list_templates`, `use_template`, `save_template`, `compare_parameters`, `run_speed_benchmark` |
+
+Try them with acdev 1.2.3 (the window can be hidden with `--headless`):
+
+```sh
+acdev dev
+acdev action jan load_model
+acdev action jan send_message '{"text":"Give me one short tip for learning Python.","newThread":true}'
+acdev action jan set_parameters '{"temperature":0}'
+acdev action jan use_template '{"name":"Translate","values":{"language":"French","text":"Good morning"},"send":true}'
+acdev action jan export_conversation '{"threadId":"<id from list_conversations>"}'
+```
+
+The recording below was made this way: each step is one `acdev action` call, and the window changes as the call runs. (It is driven by `acdev action`, which calls the app the way the assistant does; it is not a recording of the Dopame OS assistant itself.)
+
+![The app driven through its declared actions](docs/assistant-demo.gif)
 
 ## Development
 
+Needs acdev 1.2.3 or newer (<https://pkgs.dopame.ai/acdev/install.sh>).
+
 ```sh
 bun install
-acdev dev      # run with live reload
+acdev dev                      # run with live reload
 acdev check && acdev build
+bun test tests                 # pure functions: import/export formats, templates, action argument checks
+bun scripts/gen-actions.js     # after changing src/action-defs.js
 ```
 
 ## AI tools used

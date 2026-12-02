@@ -54,7 +54,7 @@ export default {
   metaStopped: '已停止',
   backendError: '应用后端没有响应：{error}',
   untitledN: '新会话 {n}',
-  searchResults: '有 {count} 个会话匹配“{query}”',
+  searchResults: '找到 {count} 个匹配“{query}”的会话',
   selectMode: '选择会话',
   selectDone: '完成选择',
   selectThread: '选择会话：{title}',
