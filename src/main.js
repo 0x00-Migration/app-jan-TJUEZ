@@ -5,6 +5,28 @@ import { Engine } from './engine.js'
 import { t, translate } from './i18n.js'
 
 const $ = (selector) => document.querySelector(selector)
+
+const ICONS = {
+  rename: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
+  remove: 'M6 6l12 12M18 6L6 18',
+}
+
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('width', '15')
+  svg.setAttribute('height', '15')
+  svg.setAttribute('fill', 'none')
+  svg.setAttribute('stroke', 'currentColor')
+  svg.setAttribute('stroke-width', '2')
+  svg.setAttribute('stroke-linecap', 'round')
+  svg.setAttribute('stroke-linejoin', 'round')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  path.setAttribute('d', ICONS[name])
+  svg.append(path)
+  return svg
+}
 const engine = new Engine()
 const PARAMS = {
   temperature: { label: 'temperature', min: 0, max: 2, digits: 1 },
@@ -110,10 +132,12 @@ function renderThreads() {
     const select = Object.assign(document.createElement('button'), { type: 'button', className: 'select', textContent: titleOf(thread) })
     if (active) select.setAttribute('aria-current', 'true')
     select.addEventListener('click', () => safely(() => openThread(thread.id)))
-    const rename = Object.assign(document.createElement('button'), { type: 'button', className: 'icon', textContent: '✎' })
+    const rename = Object.assign(document.createElement('button'), { type: 'button', className: 'icon' })
+    rename.append(icon('rename'))
     rename.setAttribute('aria-label', t('renameThread', { title: titleOf(thread) }))
     rename.addEventListener('click', () => safely(() => renameThread(thread.id)))
-    const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'icon', textContent: '✕' })
+    const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'icon' })
+    remove.append(icon('remove'))
     remove.setAttribute('aria-label', t('deleteThread', { title: titleOf(thread) }))
     remove.addEventListener('click', () => safely(() => deleteThread(thread.id)))
     item.append(select, rename, remove)
@@ -454,6 +478,7 @@ async function start() {
   bindParams()
   try {
     state.settings = await api.settings()
+    if (typeof state.settings?.temperature !== 'number') throw new Error('unexpected settings response')
     syncParams()
     renderModelCard()
     await refreshThreads()

@@ -1,13 +1,30 @@
 // Same-origin calls to the app backend (server.ts).
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// The backend starts when the first window opens, so the first reads can arrive before it is up.
+// Reads are retried (for up to about 15 s) when the request fails, returns a 5xx or an empty body; writes are never retried.
 async function call(method, path, body) {
-  const response = await fetch(path, {
-    method,
-    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data.error ?? `HTTP ${response.status}`)
-  return data
+  const attempts = method === 'GET' ? 30 : 1
+  let failure
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    if (attempt) await sleep(500)
+    let response
+    try {
+      response = await fetch(path, {
+        method,
+        headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+    } catch (error) {
+      failure = error
+      continue
+    }
+    const data = await response.json().catch(() => null)
+    if (response.ok && data !== null) return data
+    failure = new Error(data?.error ?? `HTTP ${response.status}`)
+    if (response.status < 500 && response.status !== 200) throw failure
+  }
+  throw failure
 }
 
 export const api = {
