@@ -20,7 +20,14 @@ export function t(key, values = {}) {
   return text.replace(/\{(\w+)\}/g, (all, name) => (name in values ? String(values[name]) : all))
 }
 
+// data-i18n="key" sets the text; data-i18n-attr="aria-label:key,placeholder:key" sets attributes.
 export function translate(root = document) {
   document.documentElement.lang = locale
   for (const element of root.querySelectorAll('[data-i18n]')) element.textContent = t(element.dataset.i18n)
+  for (const element of root.querySelectorAll('[data-i18n-attr]')) {
+    for (const pair of element.dataset.i18nAttr.split(',')) {
+      const [attribute, key] = pair.split(':')
+      element.setAttribute(attribute.trim(), t(key.trim()))
+    }
+  }
 }

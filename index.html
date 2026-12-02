@@ -2,21 +2,72 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>Jan</title>
-    <style>
-      :root { color-scheme: light dark }
-      body { margin: 0; padding: 32px; font: 15px/1.5 system-ui, sans-serif; color: #1f1d26; background: #f6f5fa }
-      h1 { margin: 0 0 8px; font-size: 22px }
-      @media (prefers-color-scheme: dark) {
-        body { color: #e8e6f0; background: #1f1d26 }
-      }
-    </style>
+    <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <h1>Jan</h1>
-    <p data-i18n="intro"></p>
-    <p id="status"></p>
+    <div class="app">
+      <aside class="sidebar" aria-labelledby="threads-heading">
+        <h2 id="threads-heading" class="sr-only" data-i18n="threadsLabel"></h2>
+        <button id="new-thread" type="button" class="primary" data-i18n="newThread"></button>
+        <label for="search" class="sr-only" data-i18n="searchLabel"></label>
+        <input id="search" type="search" autocomplete="off" data-i18n-attr="placeholder:searchPlaceholder" />
+        <ul id="threads" class="threads"></ul>
+      </aside>
+
+      <main class="chat">
+        <header class="chat-head">
+          <h1 id="title" class="title"></h1>
+          <div class="chat-actions">
+            <button id="rename-current" type="button" data-i18n="rename"></button>
+            <button id="export" type="button" data-i18n="export"></button>
+          </div>
+        </header>
+        <ol id="messages" class="messages" aria-labelledby="title"></ol>
+        <p id="status" class="status" role="status"></p>
+        <form id="composer" class="composer">
+          <label for="input" class="sr-only" data-i18n="composerLabel"></label>
+          <textarea id="input" rows="2" data-i18n-attr="placeholder:composerPlaceholder"></textarea>
+          <button id="send" type="submit" class="primary" data-i18n="send"></button>
+          <button id="stop" type="button" hidden data-i18n="stop"></button>
+        </form>
+      </main>
+
+      <aside class="settings" aria-labelledby="model-heading">
+        <section class="panel">
+          <h2 id="model-heading" data-i18n="modelHeading"></h2>
+          <div id="model-card" class="model-card"></div>
+          <p id="model-status" class="status" role="status"></p>
+          <button id="load-model" type="button" data-i18n="loadModel"></button>
+        </section>
+
+        <section class="panel" aria-labelledby="params-heading">
+          <h2 id="params-heading" data-i18n="paramsHeading"></h2>
+          <div class="param">
+            <label for="temperature" data-i18n="temperature"></label>
+            <input id="temperature" type="number" min="0" max="2" step="0.1" />
+            <input id="temperature-range" type="range" min="0" max="2" step="0.1" data-i18n-attr="aria-label:temperatureSlider" />
+          </div>
+          <div class="param">
+            <label for="top_p" data-i18n="topP"></label>
+            <input id="top_p" type="number" min="0" max="1" step="0.05" />
+            <input id="top_p-range" type="range" min="0" max="1" step="0.05" data-i18n-attr="aria-label:topPSlider" />
+          </div>
+          <div class="param">
+            <label for="max_tokens" data-i18n="maxTokens"></label>
+            <input id="max_tokens" type="number" min="16" max="1024" step="16" />
+            <input id="max_tokens-range" type="range" min="16" max="1024" step="16" data-i18n-attr="aria-label:maxTokensSlider" />
+          </div>
+          <div class="param">
+            <label for="system" data-i18n="systemPrompt"></label>
+            <textarea id="system" rows="4"></textarea>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <div id="dialog-root"></div>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>
