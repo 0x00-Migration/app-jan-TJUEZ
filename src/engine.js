@@ -71,6 +71,8 @@ export class Engine {
         temperature: params.temperature,
         top_p: params.top_p,
         max_tokens: params.max_tokens,
+        // A seed makes sampling repeatable; without one llama.cpp picks a random seed for each reply.
+        ...(Number.isInteger(params.seed) ? { seed: params.seed } : {}),
         stream: true,
         abortSignal: signal,
       })
@@ -87,6 +89,17 @@ export class Engine {
       else throw error
     }
     const seconds = Math.max((performance.now() - (firstAt || started)) / 1000, 0.001)
-    return { text, tokens, stopped, speed: tokens > 1 ? (tokens - 1) / seconds : 0 }
+    return {
+      text,
+      tokens,
+      stopped,
+      speed: tokens > 1 ? (tokens - 1) / seconds : 0,
+      firstTokenMs: firstAt ? firstAt - started : 0,
+    }
+  }
+
+  async countTokens(text) {
+    if (!this.#wllama) throw new Error('no model loaded')
+    return (await this.#wllama.tokenize(text)).length
   }
 }

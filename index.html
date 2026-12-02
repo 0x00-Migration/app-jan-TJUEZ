@@ -12,8 +12,19 @@
       <aside class="sidebar" aria-labelledby="threads-heading">
         <h2 id="threads-heading" class="sr-only" data-i18n="threadsLabel"></h2>
         <button id="new-thread" type="button" class="primary" data-i18n="newThread"></button>
+        <div class="row-line">
+          <button id="import" type="button" data-i18n="importThread"></button>
+          <button id="select-mode" type="button" aria-pressed="false" data-i18n="selectMode"></button>
+        </div>
         <label for="search" class="sr-only" data-i18n="searchLabel"></label>
         <input id="search" type="search" autocomplete="off" data-i18n-attr="placeholder:searchPlaceholder" />
+        <p id="search-status" class="status" role="status"></p>
+        <div id="selection-bar" class="selection-bar" role="group" hidden data-i18n-attr="aria-label:selectionActions">
+          <span id="selection-count" role="status"></span>
+          <button id="select-all" type="button"></button>
+          <button id="delete-selected" type="button" class="danger"></button>
+          <button id="export-selected" type="button"></button>
+        </div>
         <ul id="threads" class="threads"></ul>
       </aside>
 
@@ -22,25 +33,29 @@
           <h1 id="title" class="title"></h1>
           <div class="chat-actions">
             <button id="rename-current" type="button" data-i18n="rename"></button>
+            <button id="compare" type="button" data-i18n="compare"></button>
             <button id="export" type="button" data-i18n="export"></button>
           </div>
         </header>
+        <p id="export-note" class="status note" role="status"></p>
         <ol id="messages" class="messages" aria-labelledby="title"></ol>
         <p id="status" class="status" role="status"></p>
         <form id="composer" class="composer">
           <label for="input" class="sr-only" data-i18n="composerLabel"></label>
           <textarea id="input" rows="2" data-i18n-attr="placeholder:composerPlaceholder"></textarea>
+          <button id="templates" type="button" data-i18n="templates"></button>
           <button id="send" type="submit" class="primary" data-i18n="send"></button>
           <button id="stop" type="button" hidden data-i18n="stop"></button>
         </form>
       </main>
 
       <aside class="settings" aria-labelledby="model-heading">
-        <section class="panel">
+        <section class="panel" aria-labelledby="model-heading">
           <h2 id="model-heading" data-i18n="modelHeading"></h2>
           <div id="model-card" class="model-card"></div>
           <p id="model-status" class="status" role="status"></p>
           <button id="load-model" type="button" data-i18n="loadModel"></button>
+          <button id="benchmark" type="button" data-i18n="benchmark"></button>
         </section>
 
         <section class="panel" aria-labelledby="params-heading">

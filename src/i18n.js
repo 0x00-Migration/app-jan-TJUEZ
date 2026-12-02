@@ -31,3 +31,6 @@ export function translate(root = document) {
     }
   }
 }
+
+// The text of one key in every language, for reading files written in another language than the page's.
+export const everyLocale = (key) => Object.values(catalogs).map((catalog) => catalog[key]).filter(Boolean)

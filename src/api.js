@@ -37,4 +37,13 @@ export const api = {
   renameThread: (id, title) => call('PATCH', `/api/threads/${id}`, { title }),
   deleteThread: (id) => call('DELETE', `/api/threads/${id}`),
   addMessage: (id, message) => call('POST', `/api/threads/${id}/messages`, message),
+  importThread: (title, messages) => call('POST', '/api/threads/import', { title, messages }),
+  deleteThreads: (ids) => call('POST', '/api/threads/bulk-delete', { ids }),
+  templates: (lang) => call('GET', `/api/templates?lang=${encodeURIComponent(lang)}`),
+  createTemplate: (template) => call('POST', '/api/templates', template),
+  updateTemplate: (id, template) => call('PATCH', `/api/templates/${id}`, template),
+  deleteTemplate: (id) => call('DELETE', `/api/templates/${id}`),
+  benchmarks: () => call('GET', '/api/benchmarks'),
+  addBenchmark: (entry) => call('POST', '/api/benchmarks', entry),
+  clearBenchmarks: () => call('DELETE', '/api/benchmarks'),
 }

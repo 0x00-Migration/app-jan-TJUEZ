@@ -21,3 +21,17 @@ export const DEFAULT_SETTINGS = {
   max_tokens: 256,
   system: 'You are a helpful assistant.',
 }
+
+// Prompt templates created the first time the list is read; {name} marks a field filled in when the template is used.
+export const DEFAULT_TEMPLATES = {
+  en: [
+    { name: 'Translate', text: 'Translate the following text into {language}:\n\n{text}' },
+    { name: 'Summarize', text: 'Summarize the following text in {points} bullet points:\n\n{text}' },
+    { name: 'Explain simply', text: 'Explain {topic} in simple words, as if to a ten-year-old.' },
+  ],
+  zh: [
+    { name: '翻译', text: '请把下面的文字翻译成{语言}：\n\n{原文}' },
+    { name: '总结', text: '请用 {条数} 个要点总结下面的文字：\n\n{原文}' },
+    { name: '通俗解释', text: '请用通俗易懂的话向十岁的孩子解释：{主题}' },
+  ],
+}
