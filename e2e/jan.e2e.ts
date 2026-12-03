@@ -127,6 +127,7 @@ test('conversations: the list is kept after a restart of the window, newest firs
   await act(acde, 'import_conversation', { content: chat('Older', 'one', 'two'), filename: 'a.json' })
   await act(acde, 'import_conversation', { content: chat('Newer', 'three', 'four'), filename: 'b.json' })
   await app!.reload()
+  await expect(app!.locator('#threads li')).toHaveCount(2)
   const titles = await app!.evaluate<string[]>("[...document.querySelectorAll('#threads .select')].map((x) => x.textContent)")
   expect(titles).toEqual(['Newer', 'Older'])
   await app!.getByRole('button', { name: 'Older', exact: true }).click()
