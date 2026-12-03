@@ -53,6 +53,7 @@ function describe(error) {
   const message = error?.message ?? String(error)
   if (error?.code) return failure(error.code, message)
   if (/not found/i.test(message)) return failure('not_found', message)
+  if (error?.status === 404) return failure('not_found', 'not found: there is no such conversation or template')
   return failure('failed', message)
 }
 

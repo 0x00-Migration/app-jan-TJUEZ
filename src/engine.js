@@ -11,12 +11,16 @@ const quiet = { debug() {}, log() {}, warn() {}, error() {} }
 // that is freed late. So the chunks ship with the backend, which serves byte ranges (GET /api/models/:id/bytes), and this
 // stand-in for the Blob has only what wllama uses (`size`, `name`, `slice().arrayBuffer()`, `stream()`).
 const PIECE = 4 * 1024 * 1024
+const PIECE_TIMEOUT_MS = 10000
+const ATTEMPTS = 4
 
 class RangeFile {
   #url
   #parts
   #partSize
   #onProgress
+  #queue = Promise.resolve()
+  #block = null
 
   constructor({ url, parts, partSize, size, name, onProgress }) {
     this.#url = url
@@ -28,17 +32,49 @@ class RangeFile {
     this.#onProgress = onProgress
   }
 
+  // One request at a time, so a slow or stuck one cannot pile up behind others (each holds a piece in memory).
+  #fetchPiece(at, length) {
+    const job = this.#queue.then(async () => {
+      let failure
+      for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+        try {
+          // A response that never arrives has been seen in some runtimes; give up on it and ask again.
+          const response = await fetch(`${this.#url}?offset=${at}&length=${length}`, { signal: AbortSignal.timeout(PIECE_TIMEOUT_MS) })
+          if (!response.ok) throw new Error(`the model could not be read: HTTP ${response.status}`)
+          const bytes = new Uint8Array(await response.arrayBuffer())
+          if (bytes.byteLength !== length) throw new Error(`the model could not be read: got ${bytes.byteLength} bytes, expected ${length}`)
+          return bytes
+        } catch (error) {
+          failure = error
+        }
+      }
+      throw failure
+    })
+    this.#queue = job.catch(() => {})
+    return job
+  }
+
+  // Reads are rounded out to blocks of PIECE bytes on a fixed grid, and the last block is kept for the next read.
+  // Requests of other sizes (llama.cpp asks for 2.3 MB, 1 MB, 8 MB ...) were sometimes never answered by the runtime on the
+  // development machine; the sizes used here were not, and the retry above covers a rare miss.
+  async #blockAt(index) {
+    if (this.#block?.index === index) return this.#block.bytes
+    const from = index * PIECE
+    const bytes = await this.#fetchPiece(from, Math.min(PIECE, this.size - from))
+    this.#block = { index, bytes }
+    return bytes
+  }
+
   async #bytes(start, end) {
     const out = new Uint8Array(end - start)
     for (let at = start; at < end; ) {
-      const length = Math.min(PIECE, end - at)
+      const index = Math.floor(at / PIECE)
       this.#onProgress({ done: Math.min(Math.floor(at / this.#partSize), this.#parts - 1), total: this.#parts })
-      const response = await fetch(`${this.#url}?offset=${at}&length=${length}`)
-      if (!response.ok) throw new Error(`the model could not be read: HTTP ${response.status}`)
-      const bytes = new Uint8Array(await response.arrayBuffer())
-      if (bytes.byteLength !== length) throw new Error(`the model could not be read: got ${bytes.byteLength} bytes, expected ${length}`)
-      out.set(bytes, at - start)
-      at += length
+      const block = await this.#blockAt(index)
+      const inside = at - index * PIECE
+      const take = Math.min(block.byteLength - inside, end - at)
+      out.set(block.subarray(inside, inside + take), at - start)
+      at += take
     }
     if (end === this.size) this.#onProgress({ done: this.#parts, total: this.#parts, starting: true })
     return out
@@ -126,6 +162,7 @@ export class Engine {
   // Streams a reply. Resolves with the text so far when the model finishes or the signal aborts.
   async chat(messages, params, onText, signal) {
     if (!this.#wllama) throw new Error('no model loaded')
+    if (signal?.aborted) return { text: '', tokens: 0, stopped: true, speed: 0, firstTokenMs: 0 }
     const started = performance.now()
     let firstAt = 0
     let tokens = 0

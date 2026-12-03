@@ -389,6 +389,8 @@ async function sendMessage(text, { threadId, newThread = false, params: override
   const prompt = String(text).trim()
   if (!prompt) throw new AppError('bad_args', 'the message is empty')
   setGenerating(true)
+  // Ready before the model loads, so Stop (shown from the start) also works while it loads.
+  state.abort = new AbortController()
   let id = null
   try {
     await flushParams()
@@ -414,7 +416,6 @@ async function sendMessage(text, { threadId, newThread = false, params: override
     state.stream = { threadId: id, text: '', body: null, cancelled: false }
     const stream = state.stream
     renderChat()
-    state.abort = new AbortController()
     const { prompt: context, shortened } = await buildPrompt(thread.messages, params.max_tokens)
     setStatus(t(shortened ? 'generatingShortened' : 'generating'))
     const result = await engine.chat(context, params, (partial) => {
@@ -531,10 +532,13 @@ function bindParams() {
     range.addEventListener('change', () => safely(() => commitParam(key, range.value)))
     number.addEventListener('input', () => number.value !== '' && later(number.value))
     number.addEventListener('change', () => safely(() => commitParam(key, number.value)))
+    // The runtime sends no change event when a typed field is left, so leaving it also shows the value that was kept.
+    number.addEventListener('blur', () => safely(() => commitParam(key, number.value)))
   }
   const saveSystem = () => safely(() => commitSystem($('#system').value))
   $('#system').addEventListener('input', debounced(saveSystem, 800))
   $('#system').addEventListener('change', saveSystem)
+  $('#system').addEventListener('blur', saveSystem)
 }
 
 // ---- export ----

@@ -21,7 +21,7 @@ async function call(method, path, body) {
     }
     const data = await response.json().catch(() => null)
     if (response.ok && data !== null) return data
-    failure = new Error(data?.error ?? `HTTP ${response.status}`)
+    failure = Object.assign(new Error(data?.error ?? `HTTP ${response.status}`), { status: response.status })
     if (response.status < 500 && response.status !== 200) throw failure
   }
   throw failure

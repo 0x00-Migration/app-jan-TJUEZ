@@ -19,7 +19,7 @@ Jan is a Tauri app: a Rust process manages models, runs a llama.cpp server and s
 
 Changes to third-party code, all in `src/vendor/wllama/index.js` (see `PATCH.md`): the Dopame OS runtime cannot `postMessage` a compiled `WebAssembly.Module` to a Worker, so the wasm bytes are sent instead and compiled in the Worker; and the Worker reads the model in pieces of 8 MiB instead of 32 MiB.
 
-**Memory.** On the current Dopame OS image every app runs in its own memory limit of 1 GiB (the app is killed when it goes over; `heapMb` does not change this). llama.cpp needs about 430 MB for the model and the WebAssembly runtime another 200 MB or so, and the runtime hands out a static asset in one piece (no `Range` requests), costing about twice its size for a while. Reading the 90 MB chunk files as web assets, as an earlier version did, therefore ended with the app being killed while it was still loading. Now the model is read from the backend in small ranges, and the app stays at about 740 MB while the model is loaded and while it answers. The model is read from memory, because the runtime's Workers have no OPFS.
+**Memory.** On the current Dopame OS image every app runs in its own memory limit of 1 GiB (the app is killed when it goes over; `heapMb` does not change this). llama.cpp needs about 430 MB for the model and the WebAssembly runtime another 200 MB or so, and the runtime hands out a static asset in one piece (no `Range` requests), costing about twice its size for a while. Reading the 90 MB chunk files as web assets, as an earlier version did, therefore ended with the app being killed while it was still loading. Now the model is read from the backend in small ranges, and the app stays at about 650 MB while the model is loaded and while it answers. The model is read from memory, because the runtime's Workers have no OPFS. The pieces are always blocks of 4 MiB on a fixed grid, fetched one at a time with a timeout and a retry: on acdev 1.2.3 on a Linux host, requests of other sizes (llama.cpp asks for 1 to 3 MB at a time) were now and then never answered, which hung the loading.
 
 Other adaptations: `confirm()`/`prompt()` do not work in this runtime, so delete, rename and the other questions use in-page dialogs.
 
@@ -153,6 +153,19 @@ The recording below was made this way: each step is one `acdev action` call, and
 
 ![The app driven through its declared actions](docs/assistant-demo.gif)
 
+## Tests
+
+Two kinds, both run from the project folder.
+
+- `bun test` (also in CI): the pure functions (export and import formats, templates, action arguments, texts in both languages) and the backend (conversations, settings, templates, benchmark history, byte ranges of the model file), in 11 tests, a few seconds.
+- `acdev test` (`e2e/jan.e2e.ts`): 17 end-to-end tests that start the real app in the acdev runtime, one fresh app per test (empty storage), and drive it like a person or the assistant would. About 100 seconds on a 4-core machine, the model loads in about 2 s. They check:
+  - the window: first state, narrow window (360 px) and dark mode, Chinese texts when the system language is Chinese;
+  - core features: the bundled model is shown and loads; a message gets a reply that grows while it is written (watched with a MutationObserver), with its statistics; the conversation is titled and kept after a reload; create, rename (from the header and from the list, with Cancel) and delete (with Cancel); parameters typed or set by the assistant are clamped, saved, shown again after a reload, and applied (temperature 0 gives the same reply twice, max tokens limits the reply, the next reply shows the temperature used); Stop ends a reply, also while the model is still loading; Shift+Enter adds a line;
+  - new features: search in message text, selecting several conversations to export or delete, export and import (list of exported files, a file picked by hand, a file that is refused), templates (sample templates, write, fill with a live preview, insert, edit, delete), compare (same sets with the same seed give the same reply, keep one), speed benchmark (history, clear);
+  - the assistant: all 19 declared actions are called, in one test that fails when an action of `src/action-defs.js` is left out, and after each one the window shows the same state; wrong calls (unknown or missing arguments, wrong types, missing conversations or templates, a file that is not a conversation) get a clear error code and change nothing; the actions in `acde.config.jsonc` are the ones in `src/action-defs.js`.
+
+  Run a part with `acdev test -t "templates"`, or watch it with `--headed`. The two destructive actions (`delete_conversation`, `delete_conversations`) ask the user for approval on Dopame OS; on the development machine there is no system assistant to ask (the answer says `approved: false`), so the tests call them directly and check that they are declared `destructive`. What the approval looks like on Dopame OS is in "Tried on a real system" above.
+
 ## Development
 
 Needs acdev 1.2.3 or newer (<https://dl.0x00.community/agentcomputer/acdev/install.sh>).
@@ -162,6 +175,7 @@ bun install
 acdev dev                      # run with live reload
 acdev check && acdev build
 bun test                       # pure functions (formats, templates, action arguments) and the backend
+acdev test                     # end to end: the real app, window and assistant actions
 bun scripts/gen-actions.js     # after changing src/action-defs.js
 ```
 
