@@ -9,10 +9,27 @@ const matches = (value, type) => {
   return actual === type || (type === 'number' && actual === 'integer')
 }
 
+const numeric = (types) => types?.some((type) => type === 'number' || type === 'integer')
+
+// Turns numeric strings into numbers wherever the schema allows a number ("0.3" -> 0.3), as the declared schemas permit both.
+export function coerce(schema, value) {
+  if (typeof value === 'string' && value.trim() !== '' && numeric([].concat(schema.type ?? []))) {
+    const number = Number(value)
+    return Number.isFinite(number) ? number : value
+  }
+  if (Array.isArray(value) && schema.items) return value.map((item) => coerce(schema.items, item))
+  if (value && typeof value === 'object' && !Array.isArray(value) && schema.properties) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, schema.properties[key] ? coerce(schema.properties[key], item) : item]))
+  }
+  return value
+}
+
 // Arguments are untrusted input: checks types, required fields, unknown fields, lengths and enums.
 // Numbers outside a range are not refused here; the handlers clamp them, as the parameter fields do.
 export function validate(schema, value, path = 'arguments') {
   const types = schema.type === undefined ? null : [].concat(schema.type)
+  // A string where a number belongs: coerce() could not turn it into one.
+  if (typeof value === 'string' && numeric(types)) return `${path} must be a number`
   if (types && !types.some((type) => matches(value, type))) return `${path} must be ${types.join(' or ')}`
   if (schema.enum && !schema.enum.includes(value)) return `${path} must be one of ${schema.enum.join(', ')}`
   if (typeof value === 'string') {
@@ -157,7 +174,8 @@ export function registerActions(app, features) {
     .then(({ actions }) => {
       for (const def of ACTIONS) {
         actions.handle(def.name, async (args, call) => {
-          const problem = validate(def.inputSchema, args ?? {})
+          args = coerce(def.inputSchema, args ?? {})
+          const problem = validate(def.inputSchema, args)
           if (problem) return failure('bad_args', problem)
           if (!state.settings) return failure('not_ready', 'the app is still starting')
           try {

@@ -1,5 +1,7 @@
 # Jan on Dopame OS
 
+[English](README.md) · [简体中文](README.zh-CN.md)
+
 [Star Hunter](https://0x00.community/zh-CN/events/star-hunter/) entry: a Dopame OS port of [janhq/jan](https://github.com/janhq/jan), a local, offline ChatGPT-style assistant.
 
 - **Upstream:** janhq/jan, `web-app` 0.7.6 (commit `49a84bd`, 2026-11-18), Apache-2.0. The upstream notice is kept in `LICENSE`; the other bundled works are listed in `THIRD_PARTY_NOTICES.md`.
@@ -138,6 +140,14 @@ Then I asked the assistant itself, in plain English and without saying how: *Use
 
 ![The assistant's answer](docs/assistant-real-actions.png)
 
+**Rename, parameters, send and delete in plain English.** A further run on the same image, with MiniMax-M4 again, used no hints about the actions: *In Jan: create a conversation called Trip plan, rename it to Holiday, set the temperature to 0.3, then tell me the conversation list and the temperature you read back.* and then *In Jan, send the message Say hi in three words. to the Holiday conversation and tell me the reply. Then delete the Holiday conversation and confirm with the conversation list.* The system's log shows the assistant calling `create_conversation`, `rename_conversation`, `set_parameters`, `get_parameters`, `list_conversations`, `send_message` and `delete_conversation`; the delete waited for my approval (picture below), and afterwards the list was empty. The assistant reported the temperature it read back (0.3) and Jan's reply (*Hello!*).
+
+This run found a real problem, which is fixed: the first attempt to change the temperature failed twice, because the assistant passed the number as text (`"temperature":"0.3"`) and the system refuses a call whose arguments do not match the declared schema before the app sees it. The schemas now accept a number or a numeric string for every numeric argument; the page turns the text into a number before it validates (`coerce` in `src/actions.js`), and text that is not a number (`"hot"`, `""`) is still refused with `bad_args`. It is covered by a unit test and by an end-to-end test.
+
+| The system asks before the deletion | The assistant's report |
+| --- | --- |
+| ![Approval for delete_conversation, asked for the assistant](docs/natural-delete-approval.png) | ![The assistant's report: reply, deletion, empty list](docs/natural-final-reply.png) |
+
 Try them with acdev 1.2.3 (the window can be hidden with `--headless`):
 
 ```sh
@@ -157,10 +167,10 @@ The recording below was made this way: each step is one `acdev action` call, and
 
 Two kinds, both run from the project folder.
 
-- `bun test` (also in CI): the pure functions (export and import formats, templates, action arguments, texts in both languages) and the backend (conversations, settings, templates, benchmark history, byte ranges of the model file), in 11 tests, a few seconds.
-- `acdev test` (`e2e/jan.e2e.ts`): 17 end-to-end tests that start the real app in the acdev runtime, one fresh app per test (empty storage), and drive it like a person or the assistant would. About 100 seconds on a 4-core machine, the model loads in about 2 s. They check:
+- `bun test` (also in CI): the pure functions (export and import formats, templates, action arguments, texts in both languages) and the backend (conversations, settings, templates, benchmark history, byte ranges of the model file), in 12 tests, a few seconds.
+- `acdev test` (`e2e/jan.e2e.ts`): 18 end-to-end tests that start the real app in the acdev runtime, one fresh app per test (empty storage), and drive it like a person or the assistant would. About 100 seconds on a 4-core machine, the model loads in about 2 s. They check:
   - the window: first state, narrow window (360 px) and dark mode, Chinese texts when the system language is Chinese;
-  - core features: the bundled model is shown and loads; a message gets a reply that grows while it is written (watched with a MutationObserver), with its statistics; the conversation is titled and kept after a reload; create, rename (from the header and from the list, with Cancel) and delete (with Cancel); parameters typed or set by the assistant are clamped, saved, shown again after a reload, and applied (temperature 0 gives the same reply twice, max tokens limits the reply, the next reply shows the temperature used); Stop ends a reply, also while the model is still loading; Shift+Enter adds a line;
+  - core features: the bundled model is shown and loads; a message gets a reply that grows while it is written (watched with a MutationObserver), with its statistics; the conversation is titled and kept after a reload; create, rename (from the header and from the list, with Cancel) and delete (with Cancel); parameters typed or set by the assistant (numbers may come as text) are clamped, saved, shown again after a reload, and applied (temperature 0 gives the same reply twice, max tokens limits the reply, the next reply shows the temperature used); Stop ends a reply, also while the model is still loading; Shift+Enter adds a line;
   - new features: search in message text, selecting several conversations to export or delete, export and import (list of exported files, a file picked by hand, a file that is refused), templates (sample templates, write, fill with a live preview, insert, edit, delete), compare (same sets with the same seed give the same reply, keep one), speed benchmark (history, clear);
   - the assistant: all 19 declared actions are called, in one test that fails when an action of `src/action-defs.js` is left out, and after each one the window shows the same state; wrong calls (unknown or missing arguments, wrong types, missing conversations or templates, a file that is not a conversation) get a clear error code and change nothing; the actions in `acde.config.jsonc` are the ones in `src/action-defs.js`.
 

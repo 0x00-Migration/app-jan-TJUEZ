@@ -156,19 +156,28 @@
             "description": "Start a new conversation for this message."
           },
           "temperature": {
-            "type": "number",
+            "type": [
+              "number",
+              "string"
+            ],
             "description": "Randomness of the reply, 0 (always the likeliest word) to 2 (very varied).",
             "minimum": 0,
             "maximum": 2
           },
           "top_p": {
-            "type": "number",
+            "type": [
+              "number",
+              "string"
+            ],
             "description": "Nucleus sampling: only words inside this probability mass are used, 0 to 1.",
             "minimum": 0,
             "maximum": 1
           },
           "max_tokens": {
-            "type": "number",
+            "type": [
+              "number",
+              "string"
+            ],
             "description": "Longest reply in tokens, 16 to 1024.",
             "minimum": 16,
             "maximum": 1024
@@ -244,7 +253,10 @@
             "description": "Id of the conversation, as returned by list_conversations or create_conversation."
           },
           "lastN": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "string"
+            ],
             "minimum": 1,
             "maximum": 500,
             "description": "Only the newest N messages."
@@ -436,19 +448,28 @@
         "type": "object",
         "properties": {
           "temperature": {
-            "type": "number",
+            "type": [
+              "number",
+              "string"
+            ],
             "description": "Randomness of the reply, 0 (always the likeliest word) to 2 (very varied).",
             "minimum": 0,
             "maximum": 2
           },
           "top_p": {
-            "type": "number",
+            "type": [
+              "number",
+              "string"
+            ],
             "description": "Nucleus sampling: only words inside this probability mass are used, 0 to 1.",
             "minimum": 0,
             "maximum": 1
           },
           "max_tokens": {
-            "type": "number",
+            "type": [
+              "number",
+              "string"
+            ],
             "description": "Longest reply in tokens, 16 to 1024.",
             "minimum": 16,
             "maximum": 1024
@@ -665,13 +686,19 @@
             "type": "object",
             "properties": {
               "temperature": {
-                "type": "number",
+                "type": [
+                  "number",
+                  "string"
+                ],
                 "description": "Randomness of the reply, 0 (always the likeliest word) to 2 (very varied).",
                 "minimum": 0,
                 "maximum": 2
               },
               "top_p": {
-                "type": "number",
+                "type": [
+                  "number",
+                  "string"
+                ],
                 "description": "Nucleus sampling: only words inside this probability mass are used, 0 to 1.",
                 "minimum": 0,
                 "maximum": 1
@@ -685,13 +712,19 @@
             "type": "object",
             "properties": {
               "temperature": {
-                "type": "number",
+                "type": [
+                  "number",
+                  "string"
+                ],
                 "description": "Randomness of the reply, 0 (always the likeliest word) to 2 (very varied).",
                 "minimum": 0,
                 "maximum": 2
               },
               "top_p": {
-                "type": "number",
+                "type": [
+                  "number",
+                  "string"
+                ],
                 "description": "Nucleus sampling: only words inside this probability mass are used, 0 to 1.",
                 "minimum": 0,
                 "maximum": 1
@@ -702,11 +735,17 @@
             "description": "Parameters for reply B."
           },
           "seed": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "string"
+            ],
             "description": "Random seed shared by both replies (default 42)."
           },
           "maxTokens": {
-            "type": "number",
+            "type": [
+              "number",
+              "string"
+            ],
             "description": "Longest reply in tokens (default 128).",
             "minimum": 16,
             "maximum": 512

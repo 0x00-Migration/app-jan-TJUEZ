@@ -55,3 +55,16 @@ test('action arguments are checked', async () => {
   expect(validate(send, { text: 'hi', extra: 1 })).toContain('not a known')
   expect(validate(send, { text: 5 })).toContain('must be string')
 })
+
+test('numbers given as text are turned into numbers', async () => {
+  const { coerce, validate } = await import('../src/actions.js')
+  const { ACTIONS } = await import('../src/action-defs.js')
+  const set = ACTIONS.find((a) => a.name === 'set_parameters').inputSchema
+  const coerced = coerce(set, { temperature: '0.3', max_tokens: ' 64 ', system: '12' })
+  expect(coerced).toEqual({ temperature: 0.3, max_tokens: 64, system: '12' }) // text fields stay text
+  expect(validate(set, coerced)).toBeNull()
+  expect(validate(set, coerce(set, { temperature: 'hot' }))).toContain('must be a number')
+  expect(validate(set, coerce(set, { temperature: '' }))).toContain('must be a number')
+  const compare = ACTIONS.find((a) => a.name === 'compare_parameters').inputSchema
+  expect(coerce(compare, { prompt: 'x', a: { temperature: '1' }, b: {}, seed: '7' })).toEqual({ prompt: 'x', a: { temperature: 1 }, b: {}, seed: 7 })
+})

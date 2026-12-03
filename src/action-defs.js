@@ -6,7 +6,9 @@ const obj = (properties = {}, required = []) => ({ type: 'object', properties, r
 // Outputs describe what comes back; they do not forbid extra fields.
 const out = (properties = {}) => ({ type: 'object', properties })
 const str = (description, extra = {}) => ({ type: 'string', description, ...extra })
-const num = (description, min, max) => ({ type: 'number', description, minimum: min, maximum: max })
+// Smaller models often pass numbers as text ("0.3"), and the system refuses a call that does not fit the schema,
+// so numbers also accept a numeric string; the page turns it into a number before using it (see coerce in actions.js).
+const num = (description, min, max) => ({ type: ['number', 'string'], description, minimum: min, maximum: max })
 const threadId = str('Id of the conversation, as returned by list_conversations or create_conversation.')
 const params = {
   temperature: num('Randomness of the reply, 0 (always the likeliest word) to 2 (very varied).', 0, 2),
@@ -86,7 +88,7 @@ export const ACTIONS = [
   {
     name: 'get_conversation',
     description: 'Returns the messages of one conversation (role, text and, for replies, the parameters and speed). lastN limits it to the newest messages.',
-    inputSchema: obj({ threadId, lastN: { type: 'integer', minimum: 1, maximum: 500, description: 'Only the newest N messages.' } }, ['threadId']),
+    inputSchema: obj({ threadId, lastN: { type: ['integer', 'string'], minimum: 1, maximum: 500, description: 'Only the newest N messages.' } }, ['threadId']),
     outputSchema: out({ threadId: { type: 'string' }, title: { type: 'string' }, messages: { type: 'array', items: { type: 'object' } } }),
     annotations: { readOnly: true },
   },
@@ -186,7 +188,7 @@ export const ACTIONS = [
         prompt: str('The prompt to answer twice.', { minLength: 1, maxLength: 4000 }),
         a: paramSet('Parameters for reply A.'),
         b: paramSet('Parameters for reply B.'),
-        seed: { type: 'integer', description: 'Random seed shared by both replies (default 42).' },
+        seed: { type: ['integer', 'string'], description: 'Random seed shared by both replies (default 42).' },
         maxTokens: num('Longest reply in tokens (default 128).', 16, 512),
       },
       ['prompt', 'a', 'b'],

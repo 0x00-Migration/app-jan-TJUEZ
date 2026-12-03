@@ -165,6 +165,14 @@ test('parameters: the assistant changes them and the window follows', async ({ a
   await expect(field(app, 'system')).toHaveValue('Be brief.')
 })
 
+test('parameters: numbers given as text are accepted, as smaller models send them', async ({ app, acde }) => {
+  const now = await act(acde, 'set_parameters', { temperature: '0.3', top_p: ' 0.5 ', max_tokens: '64' })
+  expect(now).toMatchObject({ temperature: 0.3, top_p: 0.5, max_tokens: 64 })
+  await expect(field(app, 'temperature')).toHaveValue('0.3')
+  expect(await refused(acde, 'set_parameters', { temperature: '' })).toMatchObject({ code: 'bad_args' })
+  expect(await refused(acde, 'set_parameters', { temperature: '0.3x' })).toMatchObject({ code: 'bad_args' })
+})
+
 // -------------------------------------------------------------------------------- core: model and chat
 
 test('chat: the bundled model loads, a reply streams in, and the parameters apply', MODEL, async ({ app, acde }) => {
