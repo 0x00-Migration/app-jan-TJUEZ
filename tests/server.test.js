@@ -1,19 +1,11 @@
-import { beforeAll, expect, mock, test } from 'bun:test'
+import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-// A stand-in for acde:fs (the app's private folder): the backend only uses readText and writeFile on one file.
-const files = new Map()
-mock.module('acde:fs', () => ({
-  fs: {
-    async readText(root, path) {
-      if (!files.has(`${root}/${path}`)) throw new Error('not found')
-      return { text: files.get(`${root}/${path}`), modifiedMs: 0, size: 0, version: '1' }
-    },
-    async writeFile(root, path, data) {
-      files.set(`${root}/${path}`, String(data))
-      return { name: path, kind: 'file', size: String(data).length, modifiedMs: 0 }
-    },
-  },
-}))
+// The backend keeps its data in ACDE_APP_DATA; point it at a throwaway folder.
+const dir = mkdtempSync(join(tmpdir(), 'jan-backend-'))
+process.env.ACDE_APP_DATA = dir
 
 let backend
 const call = async (method, path, body) => {
@@ -26,6 +18,8 @@ const call = async (method, path, body) => {
 beforeAll(async () => {
   backend = (await import('../server.ts')).default
 })
+
+afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 test('conversations: create, rename, add messages, delete', async () => {
   const created = await call('POST', '/api/threads', { title: '' })
@@ -54,10 +48,8 @@ test('settings are kept and clamped', async () => {
   expect((await call('GET', '/api/settings')).data.temperature).toBe(0.2)
 })
 
-test('everything is written to the private folder as one JSON file and read back on start', async () => {
-  const text = files.get('private/jan-store.json')
-  expect(text).toBeTruthy()
-  const stored = JSON.parse(text)
+test('everything is written to the data folder as one JSON file', () => {
+  const stored = JSON.parse(readFileSync(join(dir, 'jan-store.json'), 'utf8'))
   expect(stored.threads.map((t) => t.title)).toEqual(['Trip plan'])
   expect(stored.settings.temperature).toBe(0.2)
 })

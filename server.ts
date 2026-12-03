@@ -1,6 +1,7 @@
 // Backend: model catalog, settings, conversations, prompt templates and benchmark history
 // (this is what Jan's Tauri/Rust side did). The page talks to it with same-origin fetch('/api/...').
-import { fs } from 'acde:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { DEFAULT_SETTINGS, DEFAULT_TEMPLATES, MODELS } from './src/catalog.js'
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string; createdAt: number; meta?: Record<string, unknown> }
@@ -13,15 +14,14 @@ const MAX_IMPORT_MESSAGES = 2000
 const MAX_CONTENT = 100_000
 const MAX_BENCHMARKS = 50
 
-// The store is one JSON file in the app's private folder (the `fs` capability).
-const ROOT = 'private'
-const FILE = 'jan-store.json'
+const dir = process.env.ACDE_APP_DATA ?? join(process.cwd(), '.data')
+mkdirSync(dir, { recursive: true })
+const file = join(dir, 'jan-store.json')
 
-async function load(): Promise<Store> {
+function load(): Store {
   try {
-    const found = await fs.readText(ROOT, FILE).catch(() => null)
-    if (found) {
-      const data = JSON.parse(found.text)
+    if (existsSync(file)) {
+      const data = JSON.parse(readFileSync(file, 'utf8'))
       const threads: Thread[] = data.threads ?? []
       // Older stores had no sequence numbers: number the conversations in the order they were created.
       let seq = Math.max(0, ...threads.map((t) => t.seq ?? 0))
@@ -39,15 +39,12 @@ async function load(): Promise<Store> {
   return { threads: [], settings: { ...DEFAULT_SETTINGS }, templates: null, benchmarks: [] }
 }
 
-const store = await load()
+const store = load()
 
-// Writes go one after another so a slow one cannot land after a newer one; a handler waits for its own write.
-let writing: Promise<unknown> = Promise.resolve()
 function save() {
-  const text = JSON.stringify(store)
-  const next = writing.then(() => fs.writeFile(ROOT, FILE, text, { mkdirs: true }))
-  writing = next.catch((error) => console.error('could not save the store', error))
-  return next
+  const tmp = `${file}.tmp`
+  writeFileSync(tmp, JSON.stringify(store))
+  renameSync(tmp, file)
 }
 
 const id = () => crypto.randomUUID()
@@ -123,11 +120,11 @@ function cleanTemplate(data: Record<string, any>): { name: string; text: string 
   return { name, text }
 }
 
-async function templates(lang: string) {
+function templates(lang: string) {
   if (!store.templates) {
     const defaults = DEFAULT_TEMPLATES[lang as keyof typeof DEFAULT_TEMPLATES] ?? DEFAULT_TEMPLATES.en
     store.templates = defaults.map((x) => ({ id: id(), ...x }))
-    await save()
+    save()
   }
   return store.templates
 }
@@ -151,7 +148,7 @@ async function handle(request: Request): Promise<Response> {
       s.max_tokens = Math.round(clamp(data.max_tokens, 16, 1024, s.max_tokens))
       if (typeof data.system === 'string') s.system = data.system.slice(0, 4000)
       if (typeof data.model === 'string' && MODELS.some((m) => m.id === data.model)) s.model = data.model
-      await save()
+      save()
       return json(s)
     }
   }
@@ -169,7 +166,7 @@ async function handle(request: Request): Promise<Response> {
       const now = Date.now()
       const thread: Thread = { id: id(), seq: nextSeq(), title: String(data.title ?? '').slice(0, 120), createdAt: now, updatedAt: now, messages: [] }
       store.threads.push(thread)
-      await save()
+      save()
       return json(thread, 201)
     }
   }
@@ -182,7 +179,7 @@ async function handle(request: Request): Promise<Response> {
     const now = Date.now()
     const thread: Thread = { id: id(), seq: nextSeq(), title: String(data.title ?? '').trim().slice(0, 120), createdAt: now, updatedAt: now, messages }
     store.threads.push(thread)
-    await save()
+    save()
     return json(thread, 201)
   }
 
@@ -192,7 +189,7 @@ async function handle(request: Request): Promise<Response> {
     const ids = new Set(data.ids.map(String))
     const before = store.threads.length
     store.threads = store.threads.filter((t) => !ids.has(t.id))
-    await save()
+    save()
     return json({ deleted: before - store.threads.length })
   }
 
@@ -214,7 +211,7 @@ async function handle(request: Request): Promise<Response> {
       }
       thread.messages.push(message)
       thread.updatedAt = message.createdAt
-      await save()
+      save()
       return json(message, 201)
     }
 
@@ -223,46 +220,46 @@ async function handle(request: Request): Promise<Response> {
       const data = await body(request)
       if (typeof data.title === 'string') thread.title = data.title.trim().slice(0, 120)
       thread.updatedAt = Date.now()
-      await save()
+      save()
       return json(summary(thread))
     }
     if (method === 'DELETE') {
       store.threads = store.threads.filter((t) => t !== thread)
-      await save()
+      save()
       return json({ ok: true })
     }
   }
 
   if (path === '/api/templates') {
-    if (method === 'GET') return json({ templates: await templates(url.searchParams.get('lang') ?? 'en') })
+    if (method === 'GET') return json({ templates: templates(url.searchParams.get('lang') ?? 'en') })
     if (method === 'POST') {
       const data = await body(request)
       const clean = cleanTemplate(data)
       if (typeof clean === 'string') return fail(400, clean)
-      const list = await templates(String(data.lang ?? 'en'))
+      const list = templates(String(data.lang ?? 'en'))
       if (list.length >= 100) return fail(400, 'at most 100 templates')
       const template = { id: id(), ...clean }
       list.push(template)
-      await save()
+      save()
       return json(template, 201)
     }
   }
 
   const templateMatch = path.match(/^\/api\/templates\/([\w-]+)$/)
   if (templateMatch) {
-    const list = await templates('en')
+    const list = templates('en')
     const template = list.find((x) => x.id === templateMatch[1])
     if (!template) return fail(404, 'template not found')
     if (method === 'PATCH') {
       const clean = cleanTemplate({ name: template.name, text: template.text, ...(await body(request)) })
       if (typeof clean === 'string') return fail(400, clean)
       Object.assign(template, clean)
-      await save()
+      save()
       return json(template)
     }
     if (method === 'DELETE') {
       store.templates = list.filter((x) => x !== template)
-      await save()
+      save()
       return json({ ok: true })
     }
   }
@@ -276,12 +273,12 @@ async function handle(request: Request): Promise<Response> {
       for (const key of numbers) if (Number.isFinite(Number(data[key]))) entry[key] = Number(data[key])
       for (const key of ['model', 'cpu']) if (typeof data[key] === 'string') entry[key] = data[key].slice(0, 120)
       store.benchmarks = [...store.benchmarks, entry].slice(-MAX_BENCHMARKS)
-      await save()
+      save()
       return json(entry, 201)
     }
     if (method === 'DELETE') {
       store.benchmarks = []
-      await save()
+      save()
       return json({ ok: true })
     }
   }
