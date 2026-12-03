@@ -96,6 +96,14 @@ A second run covered the session and parameter features: the assistant created a
 | --- | --- |
 | ![Jan after the rename and temperature change](docs/assistant-real-rename-temp.png) | ![The assistant's report](docs/assistant-real-report2.png) |
 
+A third run, with the assistant's model switched to MiniMax-M4 (also through the OpenAI-compatible settings, which answered without the "inference busy" interruptions of the free tier), covered the two features left: the assistant clicked the message box, typed "Say hi", pressed Send and waited; the reply streamed and it reported the text and the token statistics ("16 tokens, 16.3 tokens/s, with the Qwen2.5 0.5B Instruct model"). Then it deleted the conversation "Say hi in three words" with its delete cross, checked the name, and reported that only "Trip plan" remains (the status line reads "Deleted “Say hi in three words”.").
+
+| Send a message | Delete a conversation |
+| --- | --- |
+| ![Jan after the assistant sent Say hi](docs/assistant-real-send.png) | ![Jan after the assistant deleted a conversation](docs/assistant-real-delete.png) |
+
+With this, each core feature has been done at least once by the real assistant: load the model, send a message (streamed reply), create, rename and delete conversations, and change a parameter.
+
 ### The assistant can call the app
 
 `acde.config.jsonc` declares 19 actions (generated from `src/action-defs.js` by `bun scripts/gen-actions.js`); `src/actions.js` answers them with the same functions the buttons use, so whatever the assistant does is visible in the window. Arguments are validated before anything runs, and errors come back as `{error: {code, message}}`.
@@ -139,4 +147,4 @@ bun scripts/gen-actions.js     # after changing src/action-defs.js
 
 ## AI tools used
 
-Claude (Anthropic) assisted with research, coding and testing of this port. GLM-4.7-Flash (Zhipu AI) was the model behind the Dopame OS assistant in the test described above.
+Claude (Anthropic) assisted with research, coding and testing of this port. GLM-4.7-Flash (Zhipu AI) and MiniMax-M4 (MiniMax) were the models behind the Dopame OS assistant in the tests described above.
