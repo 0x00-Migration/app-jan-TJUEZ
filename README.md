@@ -118,7 +118,25 @@ With this, each core feature has been done at least once by the real assistant: 
 | Change parameters | `get_parameters`, `set_parameters` |
 | New features | `export_conversation`, `import_conversation`, `list_templates`, `use_template`, `save_template`, `compare_parameters`, `run_speed_benchmark` |
 
-The Dopame OS image available at the time of writing (acdes r461) has no manager side for app actions yet (the assistant lists only its generic look / open / act tools), so I could not run the assistant against these actions on a real system; they are checked with `acdev action`, the way the assistant calls them. To be run again when the system side ships.
+**Tried on a real system.** The first Dopame OS image I had (2026-11-22) had no manager side for app actions. On the image of 2026-12-03 (`dopameos-20261203T130147Z`, x86_64, under QEMU/KVM) it exists, and I ran the actions the way the system calls them, through the system agent (`acdev action jan <name> --session vm`):
+
+| Step | Result |
+| --- | --- |
+| `get_status`, `load_model` | the model is loaded, `alreadyLoaded: true` on the second call |
+| `send_message {"text":"Say hi in three words.","newThread":true}` | reply `Hi there!`, 3 tokens, 15.85 tokens/s, in a new conversation that shows in the window |
+| `create_conversation`, `rename_conversation` | a conversation `Scratch` becomes `Trip plan` |
+| `set_parameters {"temperature":0.2}`, `get_parameters` | the window reads "Temperature set to 0.2, takes effect on the next message" |
+| `delete_conversation` | the system asks for approval first (it is declared `destructive`, see the second picture below); after *Allow*: `deleted: 1` |
+
+![The system's tool list for the app jan](docs/system-tools.png)
+
+The system lists the app as `jan` with its actions as tools (`jan.get_status`, `jan.send_message`, …) and the descriptions from the declaration. The picture below is the approval the system showed for `delete_conversation`: app, action and risk kind.
+
+![Approval for delete_conversation](docs/action-approval.png)
+
+Then I asked the assistant itself, in plain English and without saying how: *Use the Jan app to send the message: Say hi in five words. Then tell me the reply and which conversations Jan has.* (MiniMax-M4 as the assistant's model). It sent the message in Jan's open conversation, reported the reply (*Hello there!*) and listed the two conversations with their message counts, which matched the window.
+
+![The assistant's answer](docs/assistant-real-actions.png)
 
 Try them with acdev 1.2.3 (the window can be hidden with `--headless`):
 
