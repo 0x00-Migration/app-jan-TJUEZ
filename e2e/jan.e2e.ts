@@ -8,7 +8,9 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ACTIONS } from '../src/action-defs.js'
 
-const MODEL = { timeout: 120_000 }
+const MODEL = { timeout: 180_000 }
+// How long to wait for what the model does: a CI runner without a fast CPU needs several times as long as a laptop.
+const SLOW = 60_000
 
 // A conversation as export_conversation writes it, so tests can have messages without running the model.
 const chat = (title: string, ...lines: string[]) =>
@@ -178,11 +180,11 @@ test('chat: the bundled model loads, a reply streams in, and the parameters appl
   await setParameter(app, 'max_tokens', '48')
   await send(app, 'Name three colours.')
 
-  await expect(modelStatus(app)).toContainText('Model state: loaded (Qwen2.5 0.5B Instruct)')
-  await expect(app!.getByRole('listitem', { name: /You, message 1/ })).toContainText('Name three colours.')
+  await expect(modelStatus(app)).toContainText('Model state: loaded (Qwen2.5 0.5B Instruct)', { timeout: SLOW })
+  await expect(app!.getByRole('listitem', { name: /You, message 1/ })).toContainText('Name three colours.', { timeout: SLOW })
   const reply = app!.getByRole('listitem', { name: /Assistant, message 2/ })
-  await expect(reply).toBeVisible()
-  await expect(status(app)).toContainText(/Reply finished: \d+ tokens, [\d.]+ tokens\/s/)
+  await expect(reply).toBeVisible({ timeout: SLOW })
+  await expect(status(app)).toContainText(/Reply finished: \d+ tokens, [\d.]+ tokens\/s/, { timeout: SLOW })
   await expect(reply).toContainText('temperature 0 · top P 0.9')
   const text = (await reply.evaluate((node: Element) => node.querySelector('.body')!.textContent)) as string
   expect(text.trim().length).toBeGreaterThan(0)
@@ -203,14 +205,14 @@ test('chat: the bundled model loads, a reply streams in, and the parameters appl
   // Temperature 0 is greedy: the same question in a new conversation gets the same answer.
   await app!.getByRole('button', { name: 'New conversation' }).click()
   await send(app, 'Name three colours.')
-  await expect(status(app)).toContainText(/Reply finished/)
+  await expect(status(app)).toContainText(/Reply finished/, { timeout: SLOW })
   const again = (await app!.getByRole('listitem', { name: /Assistant, message 2/ }).evaluate((node: Element) => node.querySelector('.body')!.textContent)) as string
   expect(again).toBe(text)
 
   // A changed temperature shows on the next reply.
   await setParameter(app, 'temperature', '1.1')
   await send(app, 'And one more.')
-  await expect(app!.getByRole('listitem', { name: /Assistant, message 4/ })).toContainText('temperature 1.1')
+  await expect(app!.getByRole('listitem', { name: /Assistant, message 4/ })).toContainText('temperature 1.1', { timeout: SLOW })
 })
 
 test('chat: Stop ends a long reply and Shift+Enter adds a line', MODEL, async ({ app }) => {
@@ -221,11 +223,11 @@ test('chat: Stop ends a long reply and Shift+Enter adds a line', MODEL, async ({
   await box.type('Do not stop early.')
   await expect(box).toHaveValue('Count from 1 to 900, separated by commas.\nDo not stop early.')
   await box.press('Enter') // Enter sends
-  await expect(app!.getByRole('listitem', { name: /You, message 1/ })).toContainText('Do not stop early.')
-  await expect(app!.getByRole('button', { name: 'Stop generating' })).toBeVisible()
+  await expect(app!.getByRole('listitem', { name: /You, message 1/ })).toContainText('Do not stop early.', { timeout: SLOW })
+  await expect(app!.getByRole('button', { name: 'Stop generating' })).toBeVisible({ timeout: SLOW })
   await app!.getByRole('button', { name: 'Stop generating' }).click()
-  await expect(status(app)).toContainText('Generation stopped')
-  await expect(app!.getByRole('button', { name: 'Send' })).toBeVisible()
+  await expect(status(app)).toContainText('Generation stopped', { timeout: SLOW })
+  await expect(app!.getByRole('button', { name: 'Send' })).toBeVisible({ timeout: SLOW })
 })
 
 // ------------------------------------------------------------------- new: search, several at once
@@ -351,7 +353,7 @@ test('templates: write one, fill it in, insert it, edit it, delete it', async ({
 
 test('compare: two parameter sets with one seed; the same sets give the same reply; one can be kept', MODEL, async ({ app }) => {
   await app!.getByRole('button', { name: 'Compare settings' }).click()
-  await expect(dialog(app, 'Compare two parameter sets')).toBeVisible()
+  await expect(dialog(app, 'Compare two parameter sets')).toBeVisible({ timeout: SLOW })
   await app!.locator('#cmp-prompt').fill('Write one short sentence about the sea.')
   await field(app, 'cmp-max').fill('32')
   // Both sets alike: with the same seed the two replies must be identical, which shows the seed is shared.
@@ -374,7 +376,7 @@ test('compare: two parameter sets with one seed; the same sets give the same rep
 
 test('benchmark: runs, shows the speed, keeps a history, and can clear it', MODEL, async ({ app }) => {
   await app!.getByRole('button', { name: 'Speed benchmark' }).click()
-  await expect(dialog(app, 'Speed benchmark')).toBeVisible()
+  await expect(dialog(app, 'Speed benchmark')).toBeVisible({ timeout: SLOW })
   await expect(app!.getByText('No runs yet.')).toBeVisible()
   await app!.getByRole('button', { name: 'Run benchmark' }).click()
   await expect(app!.getByText(/Done: [\d.]+ tokens\/s, first token after \d+ ms\./)).toBeVisible({ timeout: 90_000 })
