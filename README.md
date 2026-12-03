@@ -90,6 +90,12 @@ Every control is a native element with a name: buttons (icon buttons have `aria-
 | --- | --- |
 | ![Jan with the new message and its streamed reply](docs/assistant-real-jan.png) | ![The assistant's answer](docs/assistant-real-reply.png) |
 
+A second run covered the session and parameter features: the assistant created a conversation, opened the rename dialog and typed the title, then saved it as "Trip plan", set the temperature field to 0.2 (the status line reads "Temperature set to 0.2, takes effect on the next message") and reported the two conversations in the list. Jan was not changed for this either. The model service is a free tier reached through a flaky network, so some runs ended with the assistant's own "inference busy" message; the steps that completed are what the screenshots show.
+
+| Renamed to "Trip plan", temperature 0.2 | The assistant's report |
+| --- | --- |
+| ![Jan after the rename and temperature change](docs/assistant-real-rename-temp.png) | ![The assistant's report](docs/assistant-real-report2.png) |
+
 ### The assistant can call the app
 
 `acde.config.jsonc` declares 19 actions (generated from `src/action-defs.js` by `bun scripts/gen-actions.js`); `src/actions.js` answers them with the same functions the buttons use, so whatever the assistant does is visible in the window. Arguments are validated before anything runs, and errors come back as `{error: {code, message}}`.
