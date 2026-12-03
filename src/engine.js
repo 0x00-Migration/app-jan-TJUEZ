@@ -3,6 +3,74 @@ import { Wllama } from './vendor/wllama/index.js'
 
 const quiet = { debug() {}, log() {}, warn() {}, error() {} }
 
+// The model file as seen by llama.cpp, read from the backend in small pieces.
+//
+// wllama asks for the model as a Blob and reads pieces of it while llama.cpp loads the weights. On Dopame OS an app may use
+// 1 GiB in all, and the model alone is 430 MB once llama.cpp holds it. Fetching the chunk files as web assets does not fit:
+// the runtime hands out a file in one piece (no Range support), so a 90 MB chunk takes about 180 MB while it is handled, and
+// that is freed late. So the chunks ship with the backend, which serves byte ranges (GET /api/models/:id/bytes), and this
+// stand-in for the Blob has only what wllama uses (`size`, `name`, `slice().arrayBuffer()`, `stream()`).
+const PIECE = 4 * 1024 * 1024
+
+class RangeFile {
+  #url
+  #parts
+  #partSize
+  #onProgress
+
+  constructor({ url, parts, partSize, size, name, onProgress }) {
+    this.#url = url
+    this.#parts = parts
+    this.#partSize = partSize
+    this.size = size
+    this.name = name
+    this.type = ''
+    this.#onProgress = onProgress
+  }
+
+  async #bytes(start, end) {
+    const out = new Uint8Array(end - start)
+    for (let at = start; at < end; ) {
+      const length = Math.min(PIECE, end - at)
+      this.#onProgress({ done: Math.min(Math.floor(at / this.#partSize), this.#parts - 1), total: this.#parts })
+      const response = await fetch(`${this.#url}?offset=${at}&length=${length}`)
+      if (!response.ok) throw new Error(`the model could not be read: HTTP ${response.status}`)
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      if (bytes.byteLength !== length) throw new Error(`the model could not be read: got ${bytes.byteLength} bytes, expected ${length}`)
+      out.set(bytes, at - start)
+      at += length
+    }
+    if (end === this.size) this.#onProgress({ done: this.#parts, total: this.#parts, starting: true })
+    return out
+  }
+
+  slice(start = 0, end = this.size) {
+    end = Math.min(end, this.size)
+    return {
+      size: end - start,
+      arrayBuffer: async () => (await this.#bytes(start, end)).buffer,
+      stream: () => this.#stream(start, end),
+    }
+  }
+
+  stream() {
+    return this.#stream(0, this.size)
+  }
+
+  // Used when llama.cpp cannot read on demand: hands the file out in pieces of 8 MiB.
+  #stream(start, end) {
+    let at = start
+    return new ReadableStream({
+      pull: async (controller) => {
+        if (at >= end) return controller.close()
+        const to = Math.min(at + 2 * PIECE, end)
+        controller.enqueue(await this.#bytes(at, to))
+        at = to
+      },
+    })
+  }
+}
+
 export class Engine {
   #wllama = null
   #modelId = null
@@ -16,7 +84,7 @@ export class Engine {
     return this.#modelId !== null
   }
 
-  // Fetches the model chunks, joins them and hands the result to llama.cpp.
+  // Reads the bundled model from the backend, piece by piece, while llama.cpp loads it.
   load(model, onProgress = () => {}) {
     if (this.#modelId === model.id) return Promise.resolve()
     if (this.#loading) return this.#loading
@@ -28,20 +96,18 @@ export class Engine {
 
   async #load(model, onProgress) {
     await this.unload()
-    let parts = []
-    for (let i = 0; i < model.parts.length; i++) {
-      onProgress({ done: i, total: model.parts.length })
-      const response = await fetch(model.parts[i])
-      if (!response.ok) throw new Error(`${model.parts[i]}: HTTP ${response.status}`)
-      parts.push(await response.blob())
-    }
-    onProgress({ done: model.parts.length, total: model.parts.length, starting: true })
-    const blob = new Blob(parts)
-    parts = []
-    if (blob.size !== model.size) throw new Error(`model file is ${blob.size} bytes, expected ${model.size}`)
+    const file = new RangeFile({
+      url: `/api/models/${encodeURIComponent(model.id)}/bytes`,
+      parts: model.parts.length,
+      partSize: model.partSize,
+      size: model.size,
+      name: model.id,
+      onProgress,
+    })
     const wllama = new Wllama({ default: '/wasm/wllama.wasm' }, { logger: quiet })
     try {
-      await wllama.loadModel([blob], { n_ctx: model.contextLength })
+      // Small batches keep llama.cpp's working buffers small: logits take 150k floats per row of the batch.
+      await wllama.loadModel([file], { n_ctx: model.contextLength, n_batch: 128, n_ubatch: 128 })
     } catch (error) {
       await wllama.exit().catch(() => {})
       throw error

@@ -1,5 +1,6 @@
 // The models bundled with the app. Shared by the backend (model management) and the page.
-// The GGUF file is stored as raw byte chunks (GitHub rejects files over 100 MB); concatenating the parts in order gives the original file.
+// The GGUF file is stored as raw byte chunks in models/ (GitHub rejects files over 100 MB); concatenating the parts in order gives the original file.
+// The backend serves byte ranges of it (GET /api/models/:id/bytes), see server.ts.
 export const MODELS = [
   {
     id: 'qwen2.5-0.5b-instruct-q4_0',
@@ -10,7 +11,8 @@ export const MODELS = [
     size: 428730208,
     sha256: '7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed',
     contextLength: 2048,
-    parts: [0, 1, 2, 3, 4].map((i) => `/models/qwen2.5-0.5b-instruct-q4_0.gguf.part${i}`),
+    partSize: 94371840,
+    parts: [0, 1, 2, 3, 4].map((i) => `qwen2.5-0.5b-instruct-q4_0.gguf.part${i}`),
   },
 ]
 

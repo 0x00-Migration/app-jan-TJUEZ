@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, openSync, readSync, closeSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -52,4 +52,45 @@ test('everything is written to the data folder as one JSON file', () => {
   const stored = JSON.parse(readFileSync(join(dir, 'jan-store.json'), 'utf8'))
   expect(stored.threads.map((t) => t.title)).toEqual(['Trip plan'])
   expect(stored.settings.temperature).toBe(0.2)
+})
+
+// The model chunks ship with the backend; the page reads them in ranges (the runtime cannot hand out a 90 MB file cheaply).
+const MODEL = 'qwen2.5-0.5b-instruct-q4_0'
+const CHUNK = 94371840
+const chunkBytes = (index, from, length) => {
+  const fd = openSync(new URL(`../models/${MODEL}.gguf.part${index}`, import.meta.url), 'r')
+  try {
+    const buffer = Buffer.alloc(length)
+    readSync(fd, buffer, 0, length, from)
+    return buffer
+  } finally {
+    closeSync(fd)
+  }
+}
+const range = async (offset, length) => {
+  const response = await backend.fetch(new Request(`http://app/api/models/${MODEL}/bytes?offset=${offset}&length=${length}`))
+  return { status: response.status, bytes: Buffer.from(await response.arrayBuffer()) }
+}
+
+test('model bytes: a range inside one chunk file and one across two chunk files', async () => {
+  const inside = await range(1000, 64)
+  expect(inside.status).toBe(200)
+  expect(inside.bytes.equals(chunkBytes(0, 1000, 64))).toBe(true)
+
+  const across = await range(CHUNK - 6, 12)
+  expect(across.bytes.equals(Buffer.concat([chunkBytes(0, CHUNK - 6, 6), chunkBytes(1, 0, 6)]))).toBe(true)
+
+  // the file starts like a GGUF file
+  expect((await range(0, 4)).bytes.toString('latin1')).toBe('GGUF')
+})
+
+test('model bytes: bad ranges and unknown models are refused', async () => {
+  expect((await range(0, 0)).status).toBe(400)
+  expect((await range(-1, 10)).status).toBe(400)
+  expect((await range(0, 17 * 1024 * 1024)).status).toBe(400)
+  expect((await range(428730208 - 4, 8)).status).toBe(400)
+  const unknown = await backend.fetch(new Request('http://app/api/models/nope/bytes?offset=0&length=4'))
+  expect(unknown.status).toBe(404)
+  // the last bytes of the file can be read
+  expect((await range(428730208 - 8, 8)).status).toBe(200)
 })

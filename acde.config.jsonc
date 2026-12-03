@@ -11,8 +11,11 @@
   "icon": "application-x-executable",
   "entry": "index.html",
   "size": [1120, 720],
-  // The bundled model (about 430 MB) is held in memory while it loads.
+  // The page's JS heap limit. (Dopame OS also caps what the whole app may use at 1 GiB: the model is therefore read in
+  // small pieces from the backend, see src/engine.js.)
   "heapMb": 1024,
+  // The bundled model chunks (models/) are not web assets: the backend hands out byte ranges of them (server.ts).
+  "backend": { "entry": "server.ts", "files": ["models"] },
   // capabilities: the system features the app uses. "fs": true gives the app's private folder and the folders the user
   // picks for it; name public places in fs.roots, and declaring one is what gives the app access to it:
   // "fs": { "roots": ["documents"] }

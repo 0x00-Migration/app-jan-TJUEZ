@@ -1,6 +1,6 @@
 // Backend: model catalog, settings, conversations, prompt templates and benchmark history
 // (this is what Jan's Tauri/Rust side did). The page talks to it with same-origin fetch('/api/...').
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_SETTINGS, DEFAULT_TEMPLATES, MODELS } from './src/catalog.js'
 
@@ -45,6 +45,31 @@ function save() {
   const tmp = `${file}.tmp`
   writeFileSync(tmp, JSON.stringify(store))
   renameSync(tmp, file)
+}
+
+// The model chunks ship with the backend (backend.files in acde.config.jsonc). A page that fetched a 90 MB asset would
+// hold it twice at once, which an app cannot afford on Dopame OS (1 GiB for everything), so the page asks for ranges.
+const MODEL_DIR = join(import.meta.dir, 'models')
+const MAX_RANGE = 16 * 1024 * 1024
+
+function readModelRange(model: (typeof MODELS)[number], offset: number, length: number) {
+  const out = Buffer.alloc(length)
+  let done = 0
+  while (done < length) {
+    const at = offset + done
+    const index = Math.floor(at / model.partSize)
+    const inPart = at - index * model.partSize
+    const take = Math.min(length - done, model.partSize - inPart)
+    const fd = openSync(join(MODEL_DIR, model.parts[index]), 'r')
+    try {
+      const got = readSync(fd, out, done, take, inPart)
+      if (got !== take) throw new Error(`${model.parts[index]} is shorter than expected`)
+    } finally {
+      closeSync(fd)
+    }
+    done += take
+  }
+  return out
 }
 
 const id = () => crypto.randomUUID()
@@ -136,6 +161,18 @@ async function handle(request: Request): Promise<Response> {
 
   if (path === '/api/models' && method === 'GET') {
     return json({ models: MODELS.map(({ parts, ...model }) => ({ ...model, files: parts.length })), selected: store.settings.model })
+  }
+
+  const bytes = path.match(/^\/api\/models\/([\w.-]+)\/bytes$/)
+  if (bytes && method === 'GET') {
+    const model = MODELS.find((m) => m.id === bytes[1])
+    if (!model) return fail(404, 'model not found')
+    const offset = Number(url.searchParams.get('offset'))
+    const length = Number(url.searchParams.get('length'))
+    if (!Number.isInteger(offset) || !Number.isInteger(length) || offset < 0 || length < 1 || length > MAX_RANGE || offset + length > model.size) {
+      return fail(400, `offset and length must be whole numbers inside the file (${model.size} bytes), at most ${MAX_RANGE} bytes at a time`)
+    }
+    return new Response(readModelRange(model, offset, length), { headers: { 'content-type': 'application/octet-stream' } })
   }
 
   if (path === '/api/settings') {
