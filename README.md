@@ -12,7 +12,7 @@ Jan is a Tauri app: a Rust process manages models, runs a llama.cpp server and s
 
 | Jan (Tauri) | This port |
 | --- | --- |
-| Rust core: model management, conversation storage, settings | `server.ts`, a Bun backend. The page calls it with same-origin `fetch('/api/...')`. Data lives in the app data directory (`ACDE_APP_DATA`). |
+| Rust core: model management, conversation storage, settings | `server.ts`, the app backend (it runs on acde). The page calls it with same-origin `fetch('/api/...')`. Data lives in one JSON file in the app's private folder (`acde:fs`, the `fs` capability). |
 | llama.cpp server process (native binary) | llama.cpp as WebAssembly inside the page (`src/engine.js`). No native binary is shipped, so it does not depend on the CPU architecture or on extra programs. |
 | Models downloaded from Hugging Face | One small model bundled in the package, stored as 90 MB byte chunks (`public/models/*.part0…4`, GitHub rejects files over 100 MB). The page joins them in order; the joined file's size is checked against the catalog (`src/catalog.js`, which also records the SHA-256 of the original file). |
 | React `web-app` with Tauri plugins | A small page (`index.html`, `src/`) with the same layout: conversation list, chat, model and parameter panel. It only uses standard web APIs and `acde:fs`. |
@@ -25,7 +25,7 @@ Other adaptations: `confirm()`/`prompt()` do not work in this runtime, so delete
 
 Nothing is installed on the machine and nothing needs a network.
 
-- **Backend** (Bun, bundled by `acdev build`): REST on `/api/*` (models, settings, conversations, messages, templates, benchmark history), JSON file storage.
+- **Backend** (runs on acde, compiled by `acdev build`): REST on `/api/*` (models, settings, conversations, messages, templates, benchmark history), JSON file storage.
 - **Inference**: runs in a Web Worker of the page (wllama). The backend does not talk to it.
 
 ## Core features and how to check each one
@@ -110,7 +110,7 @@ A second run covered the session and parameter features: the assistant created a
 
 The Dopame OS image available at the time of writing (acdes r461) has no manager side for app actions yet (the assistant lists only its generic look / open / act tools), so I could not run the assistant against these actions on a real system; they are checked with `acdev action`, the way the assistant calls them. To be run again when the system side ships.
 
-Try them with acdev 1.2.3 (the window can be hidden with `--headless`):
+Try them with an acdev that has `dev` and `action` (the window can be hidden with `--headless`):
 
 ```sh
 acdev dev
@@ -127,13 +127,13 @@ The recording below was made this way: each step is one `acdev action` call, and
 
 ## Development
 
-Needs acdev 1.2.3 or newer (<https://pkgs.dopame.ai/acdev/install.sh>).
+`acdev check` and `acdev build` run with acdev 2.0.7, and CI does the same (<https://pkgs.dopame.ai/acdev/install.sh>). In 2.0.7 the native CLI does not implement `acdev dev`, `acdev action` and `acdev test` yet, so the action recording above and the `acdev dev` line below come from acdev 1.2.3, before the backend moved to `acde:fs`; `bun test` covers the backend with a stand-in for `acde:fs`.
 
 ```sh
 bun install
 acdev dev                      # run with live reload
 acdev check && acdev build
-bun test tests                 # pure functions: import/export formats, templates, action argument checks
+bun test                       # pure functions (formats, templates, action arguments) and the backend
 bun scripts/gen-actions.js     # after changing src/action-defs.js
 ```
 
