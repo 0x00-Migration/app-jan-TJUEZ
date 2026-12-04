@@ -1,22 +1,83 @@
-# Jan on Dopame OS（简体中文）
+<div align="center">
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+# 🤖 Jan（Dopame OS 版）
 
-[Star Hunter](https://0x00.community/zh-CN/events/star-hunter/) 参赛作品：把 [janhq/jan](https://github.com/janhq/jan)（本地、离线的 ChatGPT 式助手）移植到 Dopame OS。
+**本地、离线的 ChatGPT 式助手：随包模型在页面里运行，会话保存在你自己的电脑上，不需要任何网络。**
+
+[![Check and build](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml)
+[![End-to-end tests](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml)
+![Tests](https://img.shields.io/badge/tests-19%20unit%20%2B%2018%20end--to--end-1b7f3b)
+![Platform](https://img.shields.io/badge/Dopame%20OS-Linux%20x86__64-0b7a75)
+![acdev](https://img.shields.io/badge/acdev-1.2.3-5f6b7a)
+![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue)
+
+[English](README.md) · [自评分](#-自评分) · [核心功能](#-核心功能以及如何逐项验证) · [新功能](#-相对上游的新功能) · [总管](#-总管assistant支持) · [已知问题](#-已知问题与和上游的不同)
+
+<img src="docs/assistant-demo.gif" alt="通过声明的动作驱动 Jan" width="860">
+
+</div>
+
+[Star Hunter](https://0x00.community/zh-CN/events/star-hunter/) 参赛作品：把 [janhq/jan](https://github.com/janhq/jan) 移植到 Dopame OS。
 
 - **上游：** janhq/jan，`web-app` 0.7.6（提交 `49a84bd`，2026-11-18），Apache-2.0。上游声明保留在 `LICENSE`，其他随包作品列在 `THIRD_PARTY_NOTICES.md`。
 - **随包模型：** Qwen2.5 0.5B Instruct，Q4_0 GGUF（428.7 MB），Apache-2.0，来自 <https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF>。
 - **推理引擎：** 编译成 WebAssembly 的 llama.cpp，通过 [wllama](https://github.com/ngxson/wllama) 4.0.0（MIT）使用，放在 `src/vendor/wllama/`。
 
-界面语言跟随系统：系统语言为中文时显示中文，否则显示英文。下文括号里的按钮名称用中文界面的写法；英文界面的写法见 [README.md](README.md)。
+---
 
-## 改了什么，为什么这样改
+## 🏁 自评分
+
+按 [Star Hunter 活动页](https://0x00.community/zh-CN/events/star-hunter/)的规则自评。**✅** = 已检查，证据在最后一列。
+
+**一、迁移成功（三条都要）**
+
+| 条件 | | 证据 |
+|---|:-:|---|
+| 完整打包 | ✅ | 页面、Bun 后端、llama.cpp 的 WebAssembly 引擎和模型（五块各 90 MB）都在包里；没有原生程序、没有数据库、不用网络。`acdev build` 和 `acdev check --platform linux` 每次推送都在 CI 里运行。 |
+| 在干净的 Dopame OS 上独立运行 | ✅ | 推进一台全新的 Dopame OS 虚拟机（镜像 `20261203T130147Z`，Linux x86_64）并在里面使用：模型约 2 秒加载完，回复流式出现，会话被保存。 |
+| 核心功能每项都能用 | ✅ | 下面四项核心功能，每项都有步骤；真实的总管至少做过一遍，18 个端到端测试也覆盖。 |
+
+**二、质量“优秀”（四条都要）**
+
+| 条件 | | 证据 |
+|---|:-:|---|
+| 一次装好 | ✅ | 不需要安装或配置任何东西；包打开就能用。 |
+| 数据不丢 | ✅ | 会话、设置、模板和测速记录在关闭再打开应用后都在。2026-12-05 在虚拟机里实测：新建一个会话，关闭应用再打开：仍然在。*（这次检查发现了一个 bug，已在提交 `4ce3ef9` 修复：虚拟机里应用数据目录是内存盘，会话以前会丢；现在后端把数据放在应用的私有文件夹，见已知问题。）* |
+| 跑得稳 | ✅ | 在虚拟机里通过声明的动作把核心功能连续跑了两遍（12 次调用，无错误）；CI 里 18 个端到端测试；模型加载并回答时约占 1 GiB 上限中的 650 MB；真实的总管做完了每项核心功能（见下）。 |
+| README 说实话 | ✅ | 用法、和上游的不同、已知问题都在本文件里。 |
+
+**三、得分**
+
+| 项目 | 可得 | 自评 | 依据 |
+|---|:-:|:-:|---|
+| 难度档位（A 档） | 30 | **30** | 档位由主办方确定；项目为“优秀”才计分。 |
+| 总管能操作 | +10 | **+10** | 原生、带名字的控件和状态行；**真实的总管**根据英文日常请求加载了模型、发送了消息、新建/重命名/删除了会话并修改了参数（截图见下）。 |
+| 总管能调用 | +15 | **+15** | 声明了 19 个动作，覆盖每项核心功能；在虚拟机里通过系统代理调用过，**真实的总管**也根据英文日常请求用过它们，包括破坏性动作的确认。 |
+| 新功能（每个 +5，最多 +20） | +20 | **+20** | 相对上游的六个功能（见下），已对照上游提交 `49a84bd` 检查；其中五个是全新的，第六个扩展了标题搜索，所以即使有一个不被计入，封顶所需的四个仍然成立。 |
+| **合计** | **75** | **75** | |
+
+---
+
+## 一览
+
+| 核心功能 | | 相对上游的新功能 | |
+|---|---|---|---|
+| 1 | 看到随包模型并加载 | A | 把会话导出为 Markdown/JSON，并能再导入 |
+| 2 | 发送消息，看回复流式出现 | B | 带填空字段的提示词模板 |
+| 3 | 新建、重命名、删除会话 | C | 选择多个会话，一起删除或导出 |
+| 4 | 修改温度等参数 | D | 并排对比两组参数（相同随机种子） |
+| | | E | 带历史记录的速度测试 |
+| | | F | 在消息正文里搜索 |
+
+---
+
+## 🔧 改了什么，为什么这样改
 
 Jan 是 Tauri 应用：一个 Rust 进程管理模型、运行 llama.cpp 服务并保存会话，React 页面通过 Tauri IPC 与它通信。这个移植保持 Jan 的结构，把每一部分搬到 Dopame OS 在干净机器上能运行的地方：
 
 | Jan（Tauri） | 本移植 |
 | --- | --- |
-| Rust 核心：模型管理、会话存储、设置 | `server.ts`，一个 Bun 后端。页面用同源的 `fetch('/api/...')` 调用它。数据保存在应用数据目录（`ACDE_APP_DATA`）。 |
+| Rust 核心：模型管理、会话存储、设置 | `server.ts`，一个 Bun 后端。页面用同源的 `fetch('/api/...')` 调用它。数据保存在应用数据目录（`ACDE_APP_DATA`）；该目录在内存里时改用应用的私有文件夹（见已知问题）。 |
 | llama.cpp 服务进程（原生二进制） | llama.cpp 以 WebAssembly 形式运行在页面内（`src/engine.js`）。不随包带原生二进制，所以不依赖 CPU 架构，也不依赖额外程序。 |
 | 从 Hugging Face 下载模型 | 把一个小模型打进包里，存成 90 MB 一块的字节块（`models/*.part0…4`，因为 GitHub 拒收超过 100 MB 的文件；这些块列在 `backend.files` 里，随后端一起发布）。后端按字节范围提供拼好的文件（`GET /api/models/:id/bytes`），llama.cpp 加载模型时页面按 4 MiB 一片读取（`src/engine.js`）；文件大小会与目录（`src/catalog.js`，里面也记录了原文件的 SHA-256）核对。 |
 | 带 Tauri 插件的 React `web-app` | 一个小页面（`index.html`、`src/`），布局与 Jan 相同：会话列表、聊天、模型和参数面板。只使用标准 Web API 和 `acde:fs`。 |
@@ -27,14 +88,14 @@ Jan 是 Tauri 应用：一个 Rust 进程管理模型、运行 llama.cpp 服务�
 
 其他适配：运行时里 `confirm()`/`prompt()` 不能用，所以删除、重命名等询问都改用页面内对话框。
 
-## 服务与它们如何通信
+## 🧩 服务与它们如何通信
 
 不需要安装任何东西，也不需要网络。
 
 - **后端**（Bun，由 `acdev build` 打包）：`/api/*` 上的 REST（模型、设置、会话、消息、模板、测速记录），JSON 文件存储。
 - **推理**：在页面的 Web Worker 里运行（wllama）。后端不与它通信。
 
-## 核心功能，以及如何逐项验证
+## 📋 核心功能，以及如何逐项验证
 
 1. **看到随包模型并加载。** 右侧面板显示 *Qwen2.5 0.5B Instruct，Q4_0 · 429 MB · Apache-2.0，随应用打包*，以及一行 *模型状态：未加载。* 按 **加载模型**。这一行依次变成 *模型状态：正在加载，第 n/5 部分*、*模型状态：已加载（Qwen2.5 0.5B Instruct），可以开始对话。*，按钮随之消失。
 2. **发送消息，看着回复逐字流出。** 在 **消息** 框里输入，按 **发送**（或回车）。回复一点点出现，生成期间会有 **停止生成** 按钮。结束后状态行显示 *回复完成：N 个 token，X token/秒*，回复下方也显示它用到的参数。如果模型还没加载，会先加载。回复正在生成时可以切到别的会话，它会继续，并保存到正确的会话里。模型最多读 2048 个 token：会话很长时，最早的消息不再交给模型（仍保留在会话里）；单条消息超过这个长度时，只保留开头和结尾，并在状态行里说明。
@@ -45,7 +106,7 @@ Jan 是 Tauri 应用：一个 Rust 进程管理模型、运行 llama.cpp 服务�
    - 关闭再打开应用，会话仍在。
 4. **修改温度等参数，并且会生效。** 在 **参数** 里设置 **温度**（数字框或滑块）、**Top P**、**最大生成长度** 或 **系统提示词**。状态行会确认（*温度已设为 0，下一条消息起生效。*），下一条回复就按它生成；每条回复都显示它用到的数值。刚输入完、还没离开输入框就按发送，这个值也会用在这条消息上。验证方法：温度为 0 时，同一个提示词两次得到相同的文字；温度为 2 时，结果各不相同。
 
-## 相对上游的新功能
+## ✨ 相对上游的新功能
 
 已与上游 `janhq/jan` 提交 `49a84bd` 对照：功能 1–5 在上游都不存在（功能 6 是对已有标题搜索的扩展）；搜过 `web-app/src`、各扩展、`src-tauri`、文档和语言文件。每项功能都有自己的试用步骤。
 
@@ -84,11 +145,14 @@ Jan 是 Tauri 应用：一个 Rust 进程管理模型、运行 llama.cpp 服务�
 
 搜索会找出 *消息内容* 含有该文字的会话（上游的搜索只看标题），显示匹配数量（*找到 N 个匹配“…”的会话*），并在每个结果下显示匹配到的文字。试一试：搜一个只出现在某条回复里的词。
 
-## 总管（Assistant）支持
+## 🤖 总管（Assistant）支持
 
 ### 总管可以操作这个应用
 
 每个控件都是带名字的原生元素：按钮（图标按钮带 `aria-label`，如 *删除会话：<标题>*）、每个参数一个带标签的文本框加一个带标签的滑块、复选框、带表头的表格、带名字的列表和区域。消息也有名字（*助手，第 4 条消息*）。没有标题的会话叫 *新会话 N*，所以每个都不同。对话框使用 `role="dialog"`，对话框打开时背后的一切都设为 inert，只有对话框可以操作。加载、生成、已保存的设置、导出和错误都以文字写在 `role="status"` 行里，其中包括一行持续显示的 *模型状态：…*。输入到参数框里的值会在发送消息之前生效。
+
+<details>
+<summary><b>证据：真实总管的运行（截图）</b></summary>
 
 **用真实的总管试过。** 在 Dopame OS x86_64 虚拟机（2026-11-22 镜像，QEMU/KVM）里，给总管配置了模型服务（通过 OpenAI 兼容设置接入 GLM-4.7-Flash），我用英文直接说：*load Jan's model, send "hello" and tell me the reply*。总管打开了 Jan，按名字找到消息框和发送按钮，发出消息，等流式回答结束后报告了结果，包括从 *模型状态* 和状态行读到的 token 统计。这一步没有为它改动应用任何东西，靠的就是上面这些语义信息。
 
@@ -110,6 +174,8 @@ Jan 是 Tauri 应用：一个 Rust 进程管理模型、运行 llama.cpp 服务�
 
 到此，每项核心功能都至少由真实的总管做过一次：加载模型、发送消息（流式回复）、新建／重命名／删除会话、修改参数。
 
+</details>
+
 ### 总管可以调用这个应用
 
 `acde.config.jsonc` 声明了 19 个动作（由 `bun scripts/gen-actions.js` 从 `src/action-defs.js` 生成）；`src/actions.js` 用与按钮相同的函数来响应它们，所以总管做的一切在窗口里都看得见。参数在执行任何操作之前先校验，错误以 `{error: {code, message}}` 返回。
@@ -123,6 +189,9 @@ Jan 是 Tauri 应用：一个 Rust 进程管理模型、运行 llama.cpp 服务�
 | 新功能 | `export_conversation`、`import_conversation`、`list_templates`、`use_template`、`save_template`、`compare_parameters`、`run_speed_benchmark` |
 
 数值参数既可以是数字，也可以是数字文本（`"0.3"`）：较小的模型常把数字当文本传，而系统会在应用看到之前就拒绝与声明的模式不符的调用。页面先把文本转成数字再校验（`src/actions.js` 里的 `coerce`）；不是数字的文本（`"hot"`、`""`）仍以 `bad_args` 拒绝。
+
+<details>
+<summary><b>证据：虚拟机里的动作调用，以及总管调用它们（截图）</b></summary>
 
 **在真实系统上试过。** 我最早的 Dopame OS 镜像（2026-11-22）还没有应用动作的管理端。2026-12-03 的镜像（`dopameos-20261203T130147Z`，x86_64，QEMU/KVM）有了，我按系统调用它们的方式，通过系统代理（`acdev action jan <name> --session vm`）运行了这些动作：
 
@@ -152,6 +221,8 @@ Jan 是 Tauri 应用：一个 Rust 进程管理模型、运行 llama.cpp 服务�
 | --- | --- |
 | ![为总管发起的 delete_conversation 批准](docs/natural-delete-approval.png) | ![总管的报告：回复、删除、空列表](docs/natural-final-reply.png) |
 
+</details>
+
 用 acdev 1.2.3 自己试（加 `--headless` 可以隐藏窗口）：
 
 ```sh
@@ -167,11 +238,14 @@ acdev action jan export_conversation '{"threadId":"<list_conversations 返回的
 
 ![通过声明的动作驱动应用](docs/assistant-demo.gif)
 
-## 测试
+## 🧪 测试
+
+<details>
+<summary><b>测试细节</b></summary>
 
 两种，都在项目文件夹里运行。
 
-- `bun test`（CI 里也跑）：纯函数（导出与导入格式、模板、动作参数、两种语言的文字）和后端（会话、设置、模板、测速记录、模型文件的字节范围），共 12 个测试，几秒钟。
+- `bun test`（CI 里也跑）：纯函数（导出与导入格式、模板、动作参数、两种语言的文字）和后端（会话、设置、模板、测速记录、模型文件的字节范围），共 19 个测试，几秒钟。
 - `acdev test`（`e2e/jan.e2e.ts`）：18 个端到端测试，在 acdev 运行时里启动真实的应用，每个测试一个全新的应用（存储为空），像人或总管那样去操作。4 核机器上约 100 秒，模型加载约 2 秒。它们检查：
   - 窗口：首屏状态、窄窗口（360 px）和深色模式、系统语言为中文时显示中文；
   - 核心功能：随包模型显示并能加载；消息得到回复，回复在写的过程中不断变长（用 MutationObserver 观察），并带统计数据；会话被命名，重新加载后仍在；新建、重命名（从标题栏和从列表，含取消）和删除（含取消）；手输或由总管设置的参数被限制范围、保存、重载后再次显示并生效（数值可以是文本；温度 0 时两次回复相同，最大生成长度限制回复长度，下一条回复显示所用的温度）；停止能结束回复，模型还在加载时也行；Shift+回车加一行；
@@ -180,7 +254,19 @@ acdev action jan export_conversation '{"threadId":"<list_conversations 返回的
 
   `End-to-end tests` 工作流在 CI 里也会运行它们（它安装运行时链接的库和软件 Vulkan 驱动，因为跑机没有 GPU；失败的测试会再运行一次，现场作为附件保留）。可以用 `acdev test -t "templates"` 只跑一部分，或用 `--headed` 观看。两个破坏性动作（`delete_conversation`、`delete_conversations`）在 Dopame OS 上会向用户请求批准；开发机上没有系统总管可问（回答里是 `approved: false`），所以测试直接调用它们，并检查它们被声明为 `destructive`。批准在 Dopame OS 上的样子见上面的“在真实系统上试过”。
 
-## 开发
+</details>
+
+## ⚠️ 已知问题与和上游的不同
+
+- **只有一个小模型。** 应用随包带的是 Qwen2.5 0.5B Instruct（Q4_0）。它的回答较短，常常比较简单；选它是为了让整个包在 1 GiB 内离线运行。上游可以下载并运行很多模型，本移植不能添加模型。
+- **速度。** llama.cpp 以单线程 WebAssembly 在页面里运行：在测试过的机器上约 10–16 个 token/秒。“速度测试”会给出你这台电脑的数字。
+- **上下文。** 模型最多读 2048 个 token；会话很长时，最早的消息仍留在会话里，但不会交给模型（状态行会说明）。
+- **没有云端服务商、智能体和工具。** 上游的远程服务商、MCP 服务器和智能体功能不在本移植里。
+- **数据放在哪里。** 在这里测试的 Dopame OS 虚拟机里，运行时称为应用数据目录的文件夹（`ACDE_APP_DATA`）在应用沙箱里是内存盘，所以后端（`src/datadir.ts`）读取 `/proc/self/mountinfo`，发现数据目录在内存里时改用应用的私有文件夹（`~/.local/share/acde/files/jan`）。`acdev dev` 下行为不变。更早的版本存在内存盘文件夹里的会话已经丢失，没有需要迁移的。
+- **总管测试用的是外部模型服务。** 上面真实总管的运行用的是通过 OpenAI 兼容设置接入的 GLM-4.7-Flash 和 MiniMax-M4；免费档有时繁忙，所以有些运行里能看到总管自己的“inference busy”提示。
+- **内存。** 模型加载后约 650 MB；页面里最大的缓冲区放两份就放不下，所以模型是从后端按小范围读取的。
+
+## 🛠 开发
 
 需要 acdev 1.2.3 或更新版本（<https://dl.0x00.community/agentcomputer/acdev/install.sh>）。
 
@@ -193,6 +279,6 @@ acdev test                     # 端到端：真实的应用、窗口和总管�
 bun scripts/gen-actions.js     # 修改 src/action-defs.js 之后运行
 ```
 
-## 使用过的 AI 工具
+## 🙏 使用过的 AI 工具
 
 Claude（Anthropic）协助了这个移植的调研、编码和测试。GLM-4.7-Flash（智谱 AI）和 MiniMax-M4（MiniMax）是上述测试里 Dopame OS 总管背后的模型。

@@ -1,20 +1,83 @@
-# Jan on Dopame OS
+<div align="center">
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+# 🤖 Jan on Dopame OS
 
-[Star Hunter](https://0x00.community/zh-CN/events/star-hunter/) entry: a Dopame OS port of [janhq/jan](https://github.com/janhq/jan), a local, offline ChatGPT-style assistant.
+**A local, offline ChatGPT-style assistant: a bundled model runs in the page, conversations are kept on your computer, nothing needs a network.**
+
+[![Check and build](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml)
+[![End-to-end tests](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml)
+![Tests](https://img.shields.io/badge/tests-19%20unit%20%2B%2018%20end--to--end-1b7f3b)
+![Platform](https://img.shields.io/badge/Dopame%20OS-Linux%20x86__64-0b7a75)
+![acdev](https://img.shields.io/badge/acdev-1.2.3-5f6b7a)
+![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue)
+
+[简体中文](README.zh-CN.md) · [Self-assessment](#-self-assessment) · [Core features](#-core-features-and-how-to-check-each-one) · [New features](#-new-features-beyond-upstream) · [Assistant](#-assistant-总管-support) · [Known issues](#-known-issues-and-differences-from-upstream)
+
+<img src="docs/assistant-demo.gif" alt="Jan driven through its declared actions" width="860">
+
+</div>
+
+A [Star Hunter](https://0x00.community/zh-CN/events/star-hunter/) entry: a Dopame OS port of [janhq/jan](https://github.com/janhq/jan).
 
 - **Upstream:** janhq/jan, `web-app` 0.7.6 (commit `49a84bd`, 2026-11-18), Apache-2.0. The upstream notice is kept in `LICENSE`; the other bundled works are listed in `THIRD_PARTY_NOTICES.md`.
 - **Bundled model:** Qwen2.5 0.5B Instruct, Q4_0 GGUF (428.7 MB), Apache-2.0, from <https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF>.
 - **Inference engine:** llama.cpp compiled to WebAssembly, via [wllama](https://github.com/ngxson/wllama) 4.0.0 (MIT), vendored in `src/vendor/wllama/`.
 
-## What was changed, and why
+---
+
+## 🏁 Self-assessment
+
+Scored against the rules on the [Star Hunter page](https://0x00.community/zh-CN/events/star-hunter/). **✅** = checked, evidence in the last column.
+
+**1 · Migration succeeds (all three needed)**
+
+| Condition | | Evidence |
+|---|:-:|---|
+| Fully packaged | ✅ | The page, the Bun backend, the llama.cpp WebAssembly engine and the model (as five 90 MB chunks) are all in the package; no native program, no database, no network. `acdev build` and `acdev check --platform linux` run in CI on every push. |
+| Runs alone on a clean Dopame OS | ✅ | Pushed into a fresh Dopame OS guest (image `20261203T130147Z`, Linux x86_64) and used there: the model loads in about 2 s, replies stream, conversations are kept. |
+| Every core feature works | ✅ | The four core features below, each with steps; done by a real assistant at least once and by 18 end-to-end tests. |
+
+**2 · Quality "excellent" (all four needed)**
+
+| Condition | | Evidence |
+|---|:-:|---|
+| Installs in one go | ✅ | Nothing to install or configure; the package opens and works. |
+| Data is not lost | ✅ | Conversations, settings, templates and benchmark history survive closing and reopening the app. Checked in the guest on 2026-12-05: created a conversation, closed the app, reopened it: still there. *(That check found a bug, fixed in commit `4ce3ef9`: on the guest the app-data folder is memory-backed, so conversations used to be lost; the backend now keeps its data in the app's private folder, see Known issues.)* |
+| Runs steadily | ✅ | Core features run twice in a row in the guest through the declared actions (12 calls, no error); 18 end-to-end tests in CI; about 650 MB of the 1 GiB limit while the model is loaded and answering; the real assistant did every core feature (below). |
+| README tells the truth | ✅ | How to use it, what differs from upstream and the known problems are in this file. |
+
+**3 · Points**
+
+| Item | Possible | Self-score | Basis |
+|---|:-:|:-:|---|
+| Difficulty tier (A) | 30 | **30** | Tier fixed by the organisers; counts because the project is "excellent". |
+| Assistant can operate the app (总管能操作) | +10 | **+10** | Native, named controls and status lines; **a real assistant** loaded the model, sent a message, created, renamed and deleted conversations and changed a parameter from plain-English requests (screenshots below). |
+| Assistant can call the app (总管能调用) | +15 | **+15** | 19 declared actions covering every core feature; called through the system agent in the guest, and **a real assistant** used them from plain-English requests, including the approval for the destructive ones. |
+| New features (+5 each, at most +20) | +20 | **+20** | Six features beyond upstream (below), checked against upstream commit `49a84bd`; five of them are entirely new and the sixth extends a title search, so the four needed for the cap stand even if one is not counted. |
+| **Total** | **75** | **75** | |
+
+---
+
+## At a glance
+
+| Core features | | New features beyond upstream | |
+|---|---|---|---|
+| 1 | See the bundled model, load it | A | Export a conversation to Markdown/JSON and import it again |
+| 2 | Send a message, watch the reply stream | B | Prompt templates with fill-in fields |
+| 3 | Create, rename, delete conversations | C | Select several conversations: delete or export together |
+| 4 | Change temperature and other parameters | D | Compare two parameter sets side by side (same seed) |
+| | | E | Speed benchmark with history |
+| | | F | Search inside message text |
+
+---
+
+## 🔧 What was changed, and why
 
 Jan is a Tauri app: a Rust process manages models, runs a llama.cpp server and stores conversations, and a React page talks to it over Tauri IPC. This port keeps Jan's shape and moves each part somewhere Dopame OS can run it on a clean machine:
 
 | Jan (Tauri) | This port |
 | --- | --- |
-| Rust core: model management, conversation storage, settings | `server.ts`, a Bun backend. The page calls it with same-origin `fetch('/api/...')`. Data lives in the app data directory (`ACDE_APP_DATA`). |
+| Rust core: model management, conversation storage, settings | `server.ts`, a Bun backend. The page calls it with same-origin `fetch('/api/...')`. Data lives in the app data directory (`ACDE_APP_DATA`), or in the app's private folder when that directory is memory-backed (see Known issues). |
 | llama.cpp server process (native binary) | llama.cpp as WebAssembly inside the page (`src/engine.js`). No native binary is shipped, so it does not depend on the CPU architecture or on extra programs. |
 | Models downloaded from Hugging Face | One small model bundled in the package, stored as 90 MB byte chunks (`models/*.part0…4`, GitHub rejects files over 100 MB; the chunks are listed in `backend.files`, so they ship with the backend). The backend serves byte ranges of the joined file (`GET /api/models/:id/bytes`) and the page reads them in 4 MiB pieces while llama.cpp loads the model (`src/engine.js`); the file's size is checked against the catalog (`src/catalog.js`, which also records the SHA-256 of the original file). |
 | React `web-app` with Tauri plugins | A small page (`index.html`, `src/`) with the same layout: conversation list, chat, model and parameter panel. It only uses standard web APIs and `acde:fs`. |
@@ -25,14 +88,14 @@ Changes to third-party code, all in `src/vendor/wllama/index.js` (see `PATCH.md`
 
 Other adaptations: `confirm()`/`prompt()` do not work in this runtime, so delete, rename and the other questions use in-page dialogs.
 
-## Services and how they talk
+## 🧩 Services and how they talk
 
 Nothing is installed on the machine and nothing needs a network.
 
 - **Backend** (Bun, bundled by `acdev build`): REST on `/api/*` (models, settings, conversations, messages, templates, benchmark history), JSON file storage.
 - **Inference**: runs in a Web Worker of the page (wllama). The backend does not talk to it.
 
-## Core features and how to check each one
+## 📋 Core features and how to check each one
 
 1. **See the bundled model and load it.** The right panel shows *Qwen2.5 0.5B Instruct, Q4_0 · 429 MB · Apache-2.0, Bundled with the app*, and a line *Model state: not loaded.* Press **Load model**. The line goes through *Model state: loading, part n of 5*, then *Model state: loaded (Qwen2.5 0.5B Instruct). Ready to chat.* and the button disappears.
 2. **Send a message and watch the reply stream in.** Type in **Message**, press **Send** (or Enter). The reply appears word by word; **Stop generating** appears while it runs. When it finishes the status line says *Reply finished: N tokens, X tokens/s* and the reply shows the parameters it used. If the model is not loaded yet it is loaded first. You can switch to another conversation while a reply is being written; it keeps going and is saved in the right conversation. The model reads at most 2048 tokens: in a long conversation the oldest messages are left out of what the model sees (they stay in the conversation), and a single message that is longer than that is shortened to its start and end, with a note in the status line.
@@ -43,7 +106,7 @@ Nothing is installed on the machine and nothing needs a network.
    - Conversations survive closing and reopening the app.
 4. **Change temperature and other parameters; they take effect.** In **Parameters** set **Temperature** (number or slider), **Top P**, **Max tokens** or **System prompt**. The status line confirms (*Temperature set to 0. It applies to the next message.*) and the next reply is generated with it; each reply shows the values it used. A value typed just before pressing Send is applied to that message. Check: with temperature 0 the same prompt gives the same text twice; with temperature 2 it varies.
 
-## New features beyond upstream
+## ✨ New features beyond upstream
 
 Checked against upstream `janhq/jan` at commit `49a84bd`: features 1–5 do not exist there (feature 6 extends an existing title search); searched `web-app/src`, the extensions, `src-tauri`, the docs and the locale files. Each one has its own steps to try it.
 
@@ -82,11 +145,14 @@ Checked against upstream `janhq/jan` at commit `49a84bd`: features 1–5 do not 
 
 Search finds conversations whose *messages* contain the text (upstream's search only looks at titles), shows how many matched (*Found N for "…"*) and shows the matching text under each hit. Try it: search for a word that only appears in a reply.
 
-## Assistant (总管) support
+## 🤖 Assistant (总管) support
 
 ### The assistant can operate the app
 
 Every control is a native element with a name: buttons (icon buttons have `aria-label`s such as *Delete conversation: <title>*), a labelled text box for each parameter plus a labelled slider, checkboxes, tables with headers, lists and regions with names. Messages are named (*Assistant, message 4*). Conversations that have no title are named *New conversation N*, so each is distinct. Dialogs use `role="dialog"`, and everything behind an open dialog is made inert so only the dialog can be operated. Loading, generating, saved settings, exports and errors are written as text in `role="status"` lines, including a persistent *Model state: …* line. Values typed into the parameter fields are applied before a message is sent.
+
+<details>
+<summary><b>Evidence: runs with the real assistant (screenshots)</b></summary>
 
 **Tried with the real assistant.** In a Dopame OS x86_64 guest (the 2026-11-22 image, under QEMU/KVM) with a model service configured for the assistant (GLM-4.7-Flash through the OpenAI-compatible settings), I asked in plain English: *load Jan's model, send "hello" and tell me the reply*. The assistant opened Jan, found the message box and the Send button by their names, sent the message, waited for the streamed answer and reported it, including the token statistics from the *Model state* and status lines. Nothing in the app was changed for this; it works on the semantics above.
 
@@ -108,6 +174,8 @@ A third run, with the assistant's model switched to MiniMax-M4 (also through the
 
 With this, each core feature has been done at least once by the real assistant: load the model, send a message (streamed reply), create, rename and delete conversations, and change a parameter.
 
+</details>
+
 ### The assistant can call the app
 
 `acde.config.jsonc` declares 19 actions (generated from `src/action-defs.js` by `bun scripts/gen-actions.js`); `src/actions.js` answers them with the same functions the buttons use, so whatever the assistant does is visible in the window. Arguments are validated before anything runs, and errors come back as `{error: {code, message}}`.
@@ -119,6 +187,9 @@ With this, each core feature has been done at least once by the real assistant: 
 | Create, rename, delete conversations | `list_conversations`, `get_conversation`, `create_conversation`, `rename_conversation`, `delete_conversation`, `delete_conversations` |
 | Change parameters | `get_parameters`, `set_parameters` |
 | New features | `export_conversation`, `import_conversation`, `list_templates`, `use_template`, `save_template`, `compare_parameters`, `run_speed_benchmark` |
+
+<details>
+<summary><b>Evidence: actions in the Dopame OS guest, and the assistant calling them (screenshots)</b></summary>
 
 **Tried on a real system.** The first Dopame OS image I had (2026-11-22) had no manager side for app actions. On the image of 2026-12-03 (`dopameos-20261203T130147Z`, x86_64, under QEMU/KVM) it exists, and I ran the actions the way the system calls them, through the system agent (`acdev action jan <name> --session vm`):
 
@@ -148,6 +219,8 @@ This run found a real problem, which is fixed: the first attempt to change the t
 | --- | --- |
 | ![Approval for delete_conversation, asked for the assistant](docs/natural-delete-approval.png) | ![The assistant's report: reply, deletion, empty list](docs/natural-final-reply.png) |
 
+</details>
+
 Try them with acdev 1.2.3 (the window can be hidden with `--headless`):
 
 ```sh
@@ -163,11 +236,14 @@ The recording below was made this way: each step is one `acdev action` call, and
 
 ![The app driven through its declared actions](docs/assistant-demo.gif)
 
-## Tests
+## 🧪 Tests
+
+<details>
+<summary><b>Test details</b></summary>
 
 Two kinds, both run from the project folder.
 
-- `bun test` (also in CI): the pure functions (export and import formats, templates, action arguments, texts in both languages) and the backend (conversations, settings, templates, benchmark history, byte ranges of the model file), in 12 tests, a few seconds.
+- `bun test` (also in CI): the pure functions (export and import formats, templates, action arguments, texts in both languages) and the backend (conversations, settings, templates, benchmark history, byte ranges of the model file), in 19 tests, a few seconds.
 - `acdev test` (`e2e/jan.e2e.ts`): 18 end-to-end tests that start the real app in the acdev runtime, one fresh app per test (empty storage), and drive it like a person or the assistant would. About 100 seconds on a 4-core machine, the model loads in about 2 s. They check:
   - the window: first state, narrow window (360 px) and dark mode, Chinese texts when the system language is Chinese;
   - core features: the bundled model is shown and loads; a message gets a reply that grows while it is written (watched with a MutationObserver), with its statistics; the conversation is titled and kept after a reload; create, rename (from the header and from the list, with Cancel) and delete (with Cancel); parameters typed or set by the assistant (numbers may come as text) are clamped, saved, shown again after a reload, and applied (temperature 0 gives the same reply twice, max tokens limits the reply, the next reply shows the temperature used); Stop ends a reply, also while the model is still loading; Shift+Enter adds a line;
@@ -176,7 +252,19 @@ Two kinds, both run from the project folder.
 
   The `End-to-end tests` workflow runs them in CI too (it installs the libraries the runtime links against and the software Vulkan driver, since a runner has no GPU; a failing test is run once more, and what it left is kept as an artifact). Run a part with `acdev test -t "templates"`, or watch it with `--headed`. The two destructive actions (`delete_conversation`, `delete_conversations`) ask the user for approval on Dopame OS; on the development machine there is no system assistant to ask (the answer says `approved: false`), so the tests call them directly and check that they are declared `destructive`. What the approval looks like on Dopame OS is in "Tried on a real system" above.
 
-## Development
+</details>
+
+## ⚠️ Known issues and differences from upstream
+
+- **One small model.** The app bundles Qwen2.5 0.5B Instruct (Q4_0). Its answers are short and often simple; it is chosen so that the whole package works offline inside 1 GiB. Upstream can download and run many models; this port cannot add models.
+- **Speed.** llama.cpp runs as single-threaded WebAssembly in the page: about 10–16 tokens/s on the machines tested. The *Speed benchmark* shows the number for your computer.
+- **Context.** The model reads at most 2048 tokens; in a long conversation the oldest messages stay in the conversation but are left out of what the model sees (the status line says so).
+- **No cloud providers, agents or tools.** Upstream's remote providers, MCP servers and agent features are not part of this port.
+- **Where data lives.** On the Dopame OS guest tested here the folder the runtime calls the app's data directory (`ACDE_APP_DATA`) is memory-backed in the app sandbox, so the backend (`src/datadir.ts`) reads `/proc/self/mountinfo` and uses the app's private folder (`~/.local/share/acde/files/jan`) instead when the data directory is in memory. On `acdev dev` nothing changes. Conversations kept by an earlier version that lived in the memory-backed folder are gone; there are none to migrate.
+- **The assistant tests used outside model services.** The real-assistant runs above used GLM-4.7-Flash and MiniMax-M4 through the OpenAI-compatible settings; the free tier was sometimes busy, which is why some runs show the assistant's own "inference busy" message.
+- **Memory.** About 650 MB while the model is loaded; two copies of the page's biggest buffers would not fit, which is why the model is read from the backend in small ranges.
+
+## 🛠 Development
 
 Needs acdev 1.2.3 or newer (<https://dl.0x00.community/agentcomputer/acdev/install.sh>).
 
@@ -189,6 +277,6 @@ acdev test                     # end to end: the real app, window and assistant 
 bun scripts/gen-actions.js     # after changing src/action-defs.js
 ```
 
-## AI tools used
+## 🙏 AI tools used
 
 Claude (Anthropic) assisted with research, coding and testing of this port. GLM-4.7-Flash (Zhipu AI) and MiniMax-M4 (MiniMax) were the models behind the Dopame OS assistant in the tests described above.
