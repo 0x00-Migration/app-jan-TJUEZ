@@ -3,6 +3,7 @@
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_SETTINGS, DEFAULT_TEMPLATES, MODELS } from './src/catalog.js'
+import { chooseDataDir } from './src/datadir'
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string; createdAt: number; meta?: Record<string, unknown> }
 type Thread = { id: string; seq: number; title: string; createdAt: number; updatedAt: number; messages: Message[] }
@@ -14,7 +15,9 @@ const MAX_IMPORT_MESSAGES = 2000
 const MAX_CONTENT = 100_000
 const MAX_BENCHMARKS = 50
 
-const dir = process.env.ACDE_APP_DATA ?? join(process.cwd(), '.data')
+const chosen = process.env.ACDE_APP_DATA ? chooseDataDir() : { dir: join(process.cwd(), '.data'), reason: 'a folder next to the program (no ACDE_APP_DATA)' }
+const dir = chosen.dir
+console.log(`jan: data in ${dir} (${chosen.reason})`)
 mkdirSync(dir, { recursive: true })
 const file = join(dir, 'jan-store.json')
 
