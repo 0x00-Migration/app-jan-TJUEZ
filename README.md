@@ -6,7 +6,7 @@
 
 [![Check and build](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml)
 [![End-to-end tests](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml)
-![Tests](https://img.shields.io/badge/tests-19%20unit%20%2B%2018%20end--to--end-1b7f3b)
+![Tests](https://img.shields.io/badge/tests-37%20unit%20%2B%2018%20end--to--end-1b7f3b)
 ![Platform](https://img.shields.io/badge/Dopame%20OS-Linux%20x86__64-0b7a75)
 ![acdev](https://img.shields.io/badge/acdev-1.2.3--ces.2-5f6b7a)
 ![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue)
@@ -243,7 +243,7 @@ The recording below was made this way: each step is one `acdev action` call, and
 
 Two kinds, both run from the project folder.
 
-- `bun test` (also in CI): the pure functions (export and import formats, templates, action arguments, texts in both languages) and the backend (conversations, settings, templates, benchmark history, byte ranges of the model file), in 19 tests, a few seconds.
+- `bun test` (also in CI): the pure functions (export and import formats, templates, action arguments, texts in both languages) and the backend (conversations, settings, templates, benchmark history, byte ranges of the model file), in 37 tests, a few seconds.
 - `acdev test` (`e2e/jan.e2e.ts`): 18 end-to-end tests that start the real app in the acdev runtime, one fresh app per test (empty storage), and drive it like a person or the assistant would. About 100 seconds on a 4-core machine, the model loads in about 2 s. They check:
   - the window: first state, narrow window (360 px) and dark mode, Chinese texts when the system language is Chinese;
   - core features: the bundled model is shown and loads; a message gets a reply that grows while it is written (watched with a MutationObserver), with its statistics; the conversation is titled and kept after a reload; create, rename (from the header and from the list, with Cancel) and delete (with Cancel); parameters typed or set by the assistant (numbers may come as text) are clamped, saved, shown again after a reload, and applied (temperature 0 gives the same reply twice, max tokens limits the reply, the next reply shows the temperature used); Stop ends a reply, also while the model is still loading; Shift+Enter adds a line;
@@ -253,6 +253,26 @@ Two kinds, both run from the project folder.
   The `End-to-end tests` workflow runs them in CI too (it installs the libraries the runtime links against and the software Vulkan driver, since a runner has no GPU; a failing test is run once more, and what it left is kept as an artifact). Run a part with `acdev test -t "templates"`, or watch it with `--headed`. The two destructive actions (`delete_conversation`, `delete_conversations`) ask the user for approval on Dopame OS; on the development machine there is no system assistant to ask (the answer says `approved: false`), so the tests call them directly and check that they are declared `destructive`. What the approval looks like on Dopame OS is in "Tried on a real system" above.
 
 </details>
+
+## 🔍 Independent review
+
+Four reviewers each worked on a read-only copy of the code with a checklist taken from open review skills: [zrack/security-audit-skill](https://github.com/zrack/security-audit-skill) (evidence first, a severity and a confidence for every finding, say what was not covered), [tmthang86/testing-skills](https://github.com/tmthang86/testing-skills) ("false greens": tests that pass while proving nothing) and [saizul/testing-qa-skills](https://github.com/saizul/testing-qa-skills) (coverage gaps, mutation checks). Two looked for security and robustness problems, two for weak tests. Every finding was read in the code (and, where cheap, reproduced with a small script) before it was fixed. (The skills themselves were not installed; only their method was used.) There is no `innerHTML`, `eval` or markdown renderer in the page, and no key or token in the repository; the reviewers looked for both.
+
+| Found | Fixed |
+|---|---|
+| A store file that could not be read was replaced by an empty one at the next save, so every conversation was lost | The file is kept as `jan-store.damaged-*.json` and a line says so in the log |
+| One conversation without `messages` in the store made the whole list fail with an error | Conversations that cannot be used are left out (and the original kept); the rest load |
+| `meta` of a message was stored as it came, of any size and shape | Only the numbers and flags the page writes are kept |
+| Names every object has (`constructor`, `__proto__`) slipped through the strict argument check and `?lang=constructor` gave an error | Only the object's own names count |
+| Exporting to Markdown and importing again could turn a line `## You` in a title or message into extra, forged messages | The title is one line, and such lines in a message are escaped and restored on import |
+| A benchmark with `null` or an empty text stored 0 | Only real numbers are stored |
+| Changing or deleting an unknown template filled the store with the English sample templates | An unknown id changes nothing |
+
+**The tests were checked by breaking the code.** 21 deliberate bugs (an inverted filter, a wrong limit, a dropped check ...) were put in one at a time: the old tests noticed **5**. After adding 18 tests (37 in all; each one starts its own backend on an empty folder, so none depends on another), the 15 bugs tried again are all noticed. One test that skipped its own assertions when a function was missing now fails instead.
+
+**Seen and not changed:** no *Origin* check on the local API (whether another web page can reach the backend depends on the runtime, which this review could not see); picking a very large file to import is read whole; the *Compare* prompt is not shortened like a chat message is; the number of conversations is not limited; the model's SHA-256 is recorded but only its size is checked when it loads. The review did not run the model and did not read the runtime or the vendored WebAssembly engine.
+
+---
 
 ## ⚠️ Known issues and differences from upstream
 

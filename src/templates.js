@@ -6,5 +6,5 @@ export function fieldsOf(text) {
 }
 
 export function fillTemplate(text, values) {
-  return text.replace(FIELD, (all, name) => (name in values ? String(values[name]) : all))
+  return text.replace(FIELD, (all, name) => (Object.hasOwn(values, name) ? String(values[name]) : all))
 }

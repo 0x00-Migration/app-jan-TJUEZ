@@ -19,7 +19,7 @@ export function coerce(schema, value) {
   }
   if (Array.isArray(value) && schema.items) return value.map((item) => coerce(schema.items, item))
   if (value && typeof value === 'object' && !Array.isArray(value) && schema.properties) {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, schema.properties[key] ? coerce(schema.properties[key], item) : item]))
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, Object.hasOwn(schema.properties, key) ? coerce(schema.properties[key], item) : item]))
   }
   return value
 }
@@ -49,7 +49,7 @@ export function validate(schema, value, path = 'arguments') {
   if (value && typeof value === 'object' && !Array.isArray(value) && (schema.properties || schema.additionalProperties !== undefined)) {
     for (const key of schema.required ?? []) if (value[key] === undefined) return `${path}.${key} is required`
     for (const [key, item] of Object.entries(value)) {
-      const sub = schema.properties?.[key]
+      const sub = schema.properties && Object.hasOwn(schema.properties, key) ? schema.properties[key] : undefined
       if (sub) {
         if (item === undefined) continue
         const problem = validate(sub, item, `${path}.${key}`)
@@ -153,7 +153,7 @@ export function registerActions(app, features) {
       const list = await features.loadTemplates()
       const template = list.find((x) => x.id === templateId) ?? list.find((x) => name && x.name.toLowerCase() === name.toLowerCase())
       if (!template) throw Object.assign(new Error('template not found'), { code: 'not_found' })
-      const missing = fieldsOf(template.text).filter((field) => !(field in values))
+      const missing = fieldsOf(template.text).filter((field) => !Object.hasOwn(values, field))
       if (missing.length) throw Object.assign(new Error(`values are missing for: ${missing.join(', ')}`), { code: 'bad_args' })
       const result = await features.useTemplate(template, values, send)
       return { text: result.text, ...(send ? { reply: result.reply, threadId: result.threadId } : {}) }

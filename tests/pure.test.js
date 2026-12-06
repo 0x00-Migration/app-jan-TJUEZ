@@ -46,8 +46,7 @@ test('both languages define the same texts', async () => {
 })
 
 test('action arguments are checked', async () => {
-  const { validate } = await import('../src/actions.js').catch(() => ({ validate: null }))
-  if (!validate) return
+  const { validate } = await import('../src/actions.js')
   const { ACTIONS } = await import('../src/action-defs.js')
   const send = ACTIONS.find((a) => a.name === 'send_message').inputSchema
   expect(validate(send, { text: 'hi' })).toBeNull()

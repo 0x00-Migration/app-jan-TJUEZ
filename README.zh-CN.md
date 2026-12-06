@@ -6,7 +6,7 @@
 
 [![Check and build](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml)
 [![End-to-end tests](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml)
-![Tests](https://img.shields.io/badge/tests-19%20unit%20%2B%2018%20end--to--end-1b7f3b)
+![Tests](https://img.shields.io/badge/tests-37%20unit%20%2B%2018%20end--to--end-1b7f3b)
 ![Platform](https://img.shields.io/badge/Dopame%20OS-Linux%20x86__64-0b7a75)
 ![acdev](https://img.shields.io/badge/acdev-1.2.3--ces.2-5f6b7a)
 ![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue)
@@ -245,7 +245,7 @@ acdev action jan export_conversation '{"threadId":"<list_conversations 返回的
 
 两种，都在项目文件夹里运行。
 
-- `bun test`（CI 里也跑）：纯函数（导出与导入格式、模板、动作参数、两种语言的文字）和后端（会话、设置、模板、测速记录、模型文件的字节范围），共 19 个测试，几秒钟。
+- `bun test`（CI 里也跑）：纯函数（导出与导入格式、模板、动作参数、两种语言的文字）和后端（会话、设置、模板、测速记录、模型文件的字节范围），共 37 个测试，几秒钟。
 - `acdev test`（`e2e/jan.e2e.ts`）：18 个端到端测试，在 acdev 运行时里启动真实的应用，每个测试一个全新的应用（存储为空），像人或总管那样去操作。4 核机器上约 100 秒，模型加载约 2 秒。它们检查：
   - 窗口：首屏状态、窄窗口（360 px）和深色模式、系统语言为中文时显示中文；
   - 核心功能：随包模型显示并能加载；消息得到回复，回复在写的过程中不断变长（用 MutationObserver 观察），并带统计数据；会话被命名，重新加载后仍在；新建、重命名（从标题栏和从列表，含取消）和删除（含取消）；手输或由总管设置的参数被限制范围、保存、重载后再次显示并生效（数值可以是文本；温度 0 时两次回复相同，最大生成长度限制回复长度，下一条回复显示所用的温度）；停止能结束回复，模型还在加载时也行；Shift+回车加一行；
@@ -255,6 +255,26 @@ acdev action jan export_conversation '{"threadId":"<list_conversations 返回的
   `End-to-end tests` 工作流在 CI 里也会运行它们（它安装运行时链接的库和软件 Vulkan 驱动，因为跑机没有 GPU；失败的测试会再运行一次，现场作为附件保留）。可以用 `acdev test -t "templates"` 只跑一部分，或用 `--headed` 观看。两个破坏性动作（`delete_conversation`、`delete_conversations`）在 Dopame OS 上会向用户请求批准；开发机上没有系统总管可问（回答里是 `approved: false`），所以测试直接调用它们，并检查它们被声明为 `destructive`。批准在 Dopame OS 上的样子见上面的“在真实系统上试过”。
 
 </details>
+
+## 🔍 独立审查
+
+四位审查员各自在代码的只读副本上工作，检查清单取自开源的审查 skill：[zrack/security-audit-skill](https://github.com/zrack/security-audit-skill)（先有证据，每条问题标严重度和把握，写明哪些没查）、[tmthang86/testing-skills](https://github.com/tmthang86/testing-skills)（“假绿”：测试通过了但什么也没证明）和 [saizul/testing-qa-skills](https://github.com/saizul/testing-qa-skills)（覆盖缺口、故意改坏代码的变异检查）。两位查安全和稳健性，两位查测试是否太弱。每一条问题都先在代码里读到（能便宜地复现时就用小脚本复现）再修。（这些 skill 本身没有安装，只借用了它们的方法。）页面里没有 `innerHTML`、`eval` 或 Markdown 渲染器，仓库里也没有密钥或令牌，审查员专门查过这两项。
+
+| 发现 | 修复 |
+|---|---|
+| 读不出来的存储文件会在下次保存时被空文件覆盖，所有对话都丢了 | 原文件保留为 `jan-store.damaged-*.json`，日志里有一行说明 |
+| 存储里有一个没有 `messages` 的对话，整个列表就报错 | 用不了的对话被略过（原文件保留），其余照常加载 |
+| 消息的 `meta` 照单全收，大小和形状都不限 | 只保留页面写入的那些数字和开关 |
+| 每个对象都有的名字（`constructor`、`__proto__`）能绕过严格的参数检查，`?lang=constructor` 会报错 | 只认对象自己的名字 |
+| 导出 Markdown 再导入时，标题或消息里的一行 `## You` 可能变成多出来的、伪造的消息 | 标题只占一行，消息里这样的行导出时转义、导入时还原 |
+| 测速记录里的 `null` 或空文本被存成 0 | 只存真正的数字 |
+| 修改或删除一个不存在的模板，会让存储里多出英文示例模板 | 不存在的 id 什么都不改 |
+
+**测试是用“改坏代码”的办法检查的。** 一次一个地放进 21 个故意的错误（过滤条件反了、上限写错、少了一个检查……）：旧测试只发现了 **5** 个。补上 18 个测试后（共 37 个；每个测试都在空文件夹上启动自己的后端，互不依赖），再试其中 15 个，全部被发现。还有一个测试在函数缺失时会跳过自己的断言，现在改成会失败。
+
+**看到了但没有改：** 本地 API 没有检查 *Origin*（别的网页能不能访问到后端取决于运行时，这次审查看不到）；选很大的文件导入时会整个读进来；*对比*里的提示词不像聊天消息那样被缩短；对话数量没有上限；模型的 SHA-256 有记录，但加载时只检查大小。这次审查没有运行模型，也没有读运行时和内置的 WebAssembly 引擎。
+
+---
 
 ## ⚠️ 已知问题与和上游的不同
 

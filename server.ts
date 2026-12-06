@@ -1,6 +1,6 @@
 // Backend: model catalog, settings, conversations, prompt templates and benchmark history
 // (this is what Jan's Tauri/Rust side did). The page talks to it with same-origin fetch('/api/...').
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, writeFileSync } from 'node:fs'
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_SETTINGS, DEFAULT_TEMPLATES, MODELS } from './src/catalog.js'
 import { chooseDataDir } from './src/datadir'
@@ -21,25 +21,65 @@ console.log(`jan: data in ${dir} (${chosen.reason})`)
 mkdirSync(dir, { recursive: true })
 const file = join(dir, 'jan-store.json')
 
-function load(): Store {
-  try {
-    if (existsSync(file)) {
-      const data = JSON.parse(readFileSync(file, 'utf8'))
-      const threads: Thread[] = data.threads ?? []
-      // Older stores had no sequence numbers: number the conversations in the order they were created.
-      let seq = Math.max(0, ...threads.map((t) => t.seq ?? 0))
-      for (const thread of [...threads].sort((a, b) => a.createdAt - b.createdAt)) thread.seq ??= ++seq
-      return {
-        threads,
-        settings: { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) },
-        templates: Array.isArray(data.templates) ? data.templates : null,
-        benchmarks: Array.isArray(data.benchmarks) ? data.benchmarks : [],
-      }
-    }
-  } catch (error) {
-    console.error('could not read the store, starting empty', error)
+const id = () => crypto.randomUUID()
+const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+
+// Only the statistics the page writes under a reply are kept; anything else (or anything big) in `meta` is dropped.
+function cleanMeta(meta: unknown): Message['meta'] {
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return undefined
+  const source = meta as Record<string, unknown>
+  const kept: Record<string, unknown> = {}
+  for (const key of ['temperature', 'top_p', 'max_tokens', 'seed', 'tokens', 'speed']) if (finite(source[key])) kept[key] = source[key]
+  if (typeof source.model === 'string') kept.model = source.model.slice(0, 120)
+  if (typeof source.stopped === 'boolean') kept.stopped = source.stopped
+  return Object.keys(kept).length ? kept : undefined
+}
+
+// A store written by an older version, edited by hand or cut short: keep every conversation that is still usable.
+function cleanThread(raw: any): Thread | null {
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id) return null
+  const createdAt = finite(raw.createdAt) ? raw.createdAt : Date.now()
+  const messages: Message[] = []
+  for (const m of Array.isArray(raw.messages) ? raw.messages : []) {
+    if (!m || (m.role !== 'user' && m.role !== 'assistant') || typeof m.content !== 'string') continue
+    messages.push({ id: typeof m.id === 'string' && m.id ? m.id : id(), role: m.role, content: m.content, createdAt: finite(m.createdAt) ? m.createdAt : createdAt, meta: m.meta })
   }
-  return { threads: [], settings: { ...DEFAULT_SETTINGS }, templates: null, benchmarks: [] }
+  return { ...raw, title: typeof raw.title === 'string' ? raw.title : '', createdAt, updatedAt: finite(raw.updatedAt) ? raw.updatedAt : createdAt, messages }
+}
+
+// Never let a damaged file be overwritten by the next save: keep it next to the store under another name.
+function keepDamaged(reason: string) {
+  const backup = join(dir, `jan-store.damaged-${Date.now()}.json`)
+  try {
+    copyFileSync(file, backup)
+    console.error(`jan: ${reason}; the original is kept as ${backup}`)
+  } catch (error) {
+    console.error(`jan: ${reason}; could not keep a copy`, error)
+  }
+}
+
+function load(): Store {
+  if (!existsSync(file)) return { threads: [], settings: { ...DEFAULT_SETTINGS }, templates: null, benchmarks: [] }
+  let data: any
+  try {
+    data = JSON.parse(readFileSync(file, 'utf8'))
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('the store is not an object')
+  } catch (error) {
+    keepDamaged(`the store could not be read (${(error as Error).message})`)
+    return { threads: [], settings: { ...DEFAULT_SETTINGS }, templates: null, benchmarks: [] }
+  }
+  const listed: unknown[] = Array.isArray(data.threads) ? data.threads : []
+  const threads = listed.map(cleanThread).filter((t): t is Thread => t !== null)
+  if (threads.length !== listed.length || (data.threads !== undefined && !Array.isArray(data.threads))) keepDamaged(`${listed.length - threads.length} conversation(s) in the store were unusable and left out`)
+  // Older stores had no sequence numbers: number the conversations in the order they were created.
+  let seq = Math.max(0, ...threads.map((t) => (finite(t.seq) ? t.seq : 0)))
+  for (const thread of [...threads].sort((a, b) => a.createdAt - b.createdAt)) if (!finite(thread.seq)) thread.seq = ++seq
+  return {
+    threads,
+    settings: { ...DEFAULT_SETTINGS, ...(data.settings && typeof data.settings === 'object' ? data.settings : {}) },
+    templates: Array.isArray(data.templates) ? data.templates : null,
+    benchmarks: Array.isArray(data.benchmarks) ? data.benchmarks : [],
+  }
 }
 
 const store = load()
@@ -75,7 +115,6 @@ function readModelRange(model: (typeof MODELS)[number], offset: number, length: 
   return out
 }
 
-const id = () => crypto.randomUUID()
 const json = (body: unknown, status = 200) => Response.json(body, { status })
 const fail = (status: number, message: string) => json({ error: message }, status)
 const nextSeq = () => Math.max(0, ...store.threads.map((t) => t.seq)) + 1
@@ -134,7 +173,7 @@ function cleanMessages(input: unknown): Message[] | string {
       role: item.role,
       content: item.content.slice(0, MAX_CONTENT),
       createdAt: now + index,
-      meta: item.meta && typeof item.meta === 'object' && !Array.isArray(item.meta) ? item.meta : undefined,
+      meta: cleanMeta(item.meta),
     })
   }
   return messages
@@ -150,7 +189,7 @@ function cleanTemplate(data: Record<string, any>): { name: string; text: string 
 
 function templates(lang: string) {
   if (!store.templates) {
-    const defaults = DEFAULT_TEMPLATES[lang as keyof typeof DEFAULT_TEMPLATES] ?? DEFAULT_TEMPLATES.en
+    const defaults = Object.hasOwn(DEFAULT_TEMPLATES, lang) ? DEFAULT_TEMPLATES[lang as keyof typeof DEFAULT_TEMPLATES] : DEFAULT_TEMPLATES.en
     store.templates = defaults.map((x) => ({ id: id(), ...x }))
     save()
   }
@@ -247,7 +286,7 @@ async function handle(request: Request): Promise<Response> {
         role: data.role,
         content: String(data.content ?? '').slice(0, MAX_CONTENT),
         createdAt: Date.now(),
-        meta: data.meta && typeof data.meta === 'object' ? data.meta : undefined,
+        meta: cleanMeta(data.meta),
       }
       thread.messages.push(message)
       thread.updatedAt = message.createdAt
@@ -287,7 +326,7 @@ async function handle(request: Request): Promise<Response> {
 
   const templateMatch = path.match(/^\/api\/templates\/([\w-]+)$/)
   if (templateMatch) {
-    const list = templates('en')
+    const list = store.templates ?? []
     const template = list.find((x) => x.id === templateMatch[1])
     if (!template) return fail(404, 'template not found')
     if (method === 'PATCH') {
@@ -310,7 +349,10 @@ async function handle(request: Request): Promise<Response> {
       const data = await body(request)
       const numbers = ['firstTokenMs', 'generationSpeed', 'tokens', 'promptTokens', 'contextLength', 'cores', 'memoryGb']
       const entry: Benchmark = { id: id(), at: Date.now() }
-      for (const key of numbers) if (Number.isFinite(Number(data[key]))) entry[key] = Number(data[key])
+      for (const key of numbers) {
+        const value = data[key]
+        if (finite(value) || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))) entry[key] = Number(value)
+      }
       for (const key of ['model', 'cpu']) if (typeof data[key] === 'string') entry[key] = data[key].slice(0, 120)
       store.benchmarks = [...store.benchmarks, entry].slice(-MAX_BENCHMARKS)
       save()

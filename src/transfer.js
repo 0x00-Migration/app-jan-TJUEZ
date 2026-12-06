@@ -14,9 +14,12 @@ export function fileStem(thread, title) {
 
 // labels: { user, assistant, meta(meta) -> text } in the language of the page.
 export function toMarkdown(thread, title, labels) {
-  const lines = [`# ${title}`, '']
+  const extra = { user: [labels.user], assistant: [labels.assistant] }
+  const lines = [`# ${String(title).replace(/\s+/g, ' ').trim()}`, '']
   for (const message of thread.messages) {
-    lines.push(`## ${message.role === 'user' ? labels.user : labels.assistant}`, '', message.content, '')
+    // A line of the text that looks like a speaker heading gets a backslash, so reading the file back cannot split the message.
+    const body = message.content.split('\n').map((line) => (isSpeakerLine(line, extra) ? `\\${line}` : line)).join('\n')
+    lines.push(`## ${message.role === 'user' ? labels.user : labels.assistant}`, '', body, '')
     if (message.meta?.tokens !== undefined) lines.push(`*${labels.meta(message.meta)}*`, '')
   }
   return lines.join('\n')
@@ -65,6 +68,12 @@ const roleOf = (heading, extra) => {
   return null
 }
 
+const speakerOf = (line, extra) => {
+  const heading = line.match(/^\\*##\s+(.+?)\s*$/)
+  return heading ? roleOf(heading[1], extra) : null
+}
+const isSpeakerLine = (line, extra) => speakerOf(line, extra) !== null
+
 // The statistics line written under a reply by toMarkdown: a whole line in *italics* with " · " separators.
 const isMetaLine = (line) => /^\*.+ · .+\*$/.test(line.trim()) && /token/i.test(line)
 
@@ -91,7 +100,8 @@ function parseMarkdown(text, extra) {
     } else if (!current && !title && /^#\s+\S/.test(line)) {
       title = line.replace(/^#\s+/, '').trim()
     } else if (current) {
-      current.lines.push(line)
+      // Undo the backslash toMarkdown put in front of a text line that looked like a speaker heading.
+      current.lines.push(/^\\/.test(line) && isSpeakerLine(line, extra) ? line.slice(1) : line)
     }
   }
   flush()
