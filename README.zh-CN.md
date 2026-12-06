@@ -8,7 +8,7 @@
 [![End-to-end tests](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml)
 ![Tests](https://img.shields.io/badge/tests-19%20unit%20%2B%2018%20end--to--end-1b7f3b)
 ![Platform](https://img.shields.io/badge/Dopame%20OS-Linux%20x86__64-0b7a75)
-![acdev](https://img.shields.io/badge/acdev-1.2.3-5f6b7a)
+![acdev](https://img.shields.io/badge/acdev-1.2.3--ces.2-5f6b7a)
 ![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue)
 
 [English](README.md) · [自评分](#-自评分) · [核心功能](#-核心功能以及如何逐项验证) · [新功能](#-相对上游的新功能) · [总管](#-总管assistant支持) · [已知问题](#-已知问题与和上游的不同)
@@ -223,7 +223,7 @@ Jan 是 Tauri 应用：一个 Rust 进程管理模型、运行 llama.cpp 服务�
 
 </details>
 
-用 acdev 1.2.3 自己试（加 `--headless` 可以隐藏窗口）：
+用 acdev 1.2.3-ces.2 自己试（加 `--headless` 可以隐藏窗口）：
 
 ```sh
 acdev dev
@@ -268,7 +268,7 @@ acdev action jan export_conversation '{"threadId":"<list_conversations 返回的
 
 ## 🛠 开发
 
-需要 acdev 1.2.3 或更新版本（<https://dl.0x00.community/agentcomputer/acdev/install.sh>）。
+需要 acdev 1.2.3-ces.2（Star Hunter 指南指定的版本；<https://dl.0x00.community/ces/acdev/ces-2/install.sh>）。
 
 ```sh
 bun install

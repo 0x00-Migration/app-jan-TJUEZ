@@ -8,7 +8,7 @@
 [![End-to-end tests](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml)
 ![Tests](https://img.shields.io/badge/tests-19%20unit%20%2B%2018%20end--to--end-1b7f3b)
 ![Platform](https://img.shields.io/badge/Dopame%20OS-Linux%20x86__64-0b7a75)
-![acdev](https://img.shields.io/badge/acdev-1.2.3-5f6b7a)
+![acdev](https://img.shields.io/badge/acdev-1.2.3--ces.2-5f6b7a)
 ![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue)
 
 [简体中文](README.zh-CN.md) · [Self-assessment](#-self-assessment) · [Core features](#-core-features-and-how-to-check-each-one) · [New features](#-new-features-beyond-upstream) · [Assistant](#-assistant-总管-support) · [Known issues](#-known-issues-and-differences-from-upstream)
@@ -221,7 +221,7 @@ This run found a real problem, which is fixed: the first attempt to change the t
 
 </details>
 
-Try them with acdev 1.2.3 (the window can be hidden with `--headless`):
+Try them with acdev 1.2.3-ces.2 (the window can be hidden with `--headless`):
 
 ```sh
 acdev dev
@@ -266,7 +266,7 @@ Two kinds, both run from the project folder.
 
 ## 🛠 Development
 
-Needs acdev 1.2.3 or newer (<https://dl.0x00.community/agentcomputer/acdev/install.sh>).
+Needs acdev 1.2.3-ces.2 (the version the Star Hunter guide names; <https://dl.0x00.community/ces/acdev/ces-2/install.sh>).
 
 ```sh
 bun install
