@@ -1,17 +1,15 @@
 <div align="center">
 
-# 🤖 Jan（Dopame OS 版）
+# Jan（Dopame OS 版）
 
 **本地、离线的 ChatGPT 式助手：随包模型在页面里运行，会话保存在你自己的电脑上，不需要任何网络。**
+
+[自评分](#自评分) • [核心功能](#核心功能以及如何逐项验证) • [新功能](#相对上游的新功能) • [总管](#总管assistant支持) • [测试](#测试) • [已知问题](#已知问题与和上游的不同) • [English](README.md)
 
 [![Check and build](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml)
 [![End-to-end tests](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml)
 ![Tests](https://img.shields.io/badge/tests-37%20unit%20%2B%2018%20end--to--end-1b7f3b)
-![Platform](https://img.shields.io/badge/Dopame%20OS-Linux%20x86__64-0b7a75)
-![acdev](https://img.shields.io/badge/acdev-1.2.3--ces.2-5f6b7a)
 ![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue)
-
-[English](README.md) · [自评分](#-自评分) · [核心功能](#-核心功能以及如何逐项验证) · [新功能](#-相对上游的新功能) · [总管](#-总管assistant支持) · [已知问题](#-已知问题与和上游的不同)
 
 <img src="docs/assistant-demo.gif" alt="通过声明的动作驱动 Jan" width="860">
 
@@ -22,31 +20,30 @@
 - **上游：** janhq/jan，`web-app` 0.7.6（提交 `49a84bd`，2026-11-18），Apache-2.0。上游声明保留在 `LICENSE`，其他随包作品列在 `THIRD_PARTY_NOTICES.md`。
 - **随包模型：** Qwen2.5 0.5B Instruct，Q4_0 GGUF（428.7 MB），Apache-2.0，来自 <https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF>。
 - **推理引擎：** 编译成 WebAssembly 的 llama.cpp，通过 [wllama](https://github.com/ngxson/wllama) 4.0.0（MIT）使用，放在 `src/vendor/wllama/`。
+- **平台：** Dopame OS，Linux x86_64；用 acdev `1.2.3-ces.2` 构建和测试。
 
----
+## 自评分
 
-## 🏁 自评分
+按 [Star Hunter 活动页](https://0x00.community/zh-CN/events/star-hunter/)的规则自评。**达成** 表示已检查，证据在最后一列。
 
-按 [Star Hunter 活动页](https://0x00.community/zh-CN/events/star-hunter/)的规则自评。**✅** = 已检查，证据在最后一列。
+### 一、迁移成功（三条都要）
 
-**一、迁移成功（三条都要）**
-
-| 条件 | | 证据 |
+| 条件 | 状态 | 证据 |
 |---|:-:|---|
-| 完整打包 | ✅ | 页面、Bun 后端、llama.cpp 的 WebAssembly 引擎和模型（五块各 90 MB）都在包里；没有原生程序、没有数据库、不用网络。`acdev build` 和 `acdev check --platform linux` 每次推送都在 CI 里运行。 |
-| 在干净的 Dopame OS 上独立运行 | ✅ | 推进一台全新的 Dopame OS 虚拟机（镜像 `20261203T130147Z`；2026-12-07 又从一份全新的 `git clone` 出发，在最新发布的镜像 `20261205T020004Z` 上用 acdev `1.2.3-ces.2` 重做了一遍，Linux x86_64）并在里面使用：模型约 2 秒加载完，回复流式出现，会话被保存（在最新镜像上，6 个动作的清单连续跑了两遍都没有错误，关闭再打开应用后 4 个会话都还在）。 |
-| 核心功能每项都能用 | ✅ | 下面四项核心功能，每项都有步骤；真实的总管至少做过一遍，18 个端到端测试也覆盖。 |
+| 完整打包 | 达成 | 页面、Bun 后端、llama.cpp 的 WebAssembly 引擎和模型（五块各 90 MB）都在包里；没有原生程序、没有数据库、不用网络。`acdev build` 和 `acdev check --platform linux` 每次推送都在 CI 里运行。 |
+| 在干净的 Dopame OS 上独立运行 | 达成 | 从一份全新的 `git clone` 构建，推进最新发布镜像（`20261205T020004Z`，acdev `1.2.3-ces.2`，Linux x86_64）上的新虚拟机并使用：模型约 2 秒加载完，回复流式出现，会话被保存（关闭再打开后 4 个会话都还在）。 |
+| 核心功能每项都能用 | 达成 | 下面四项核心功能，每项都有步骤；真实的总管至少做过一遍，18 个端到端测试也覆盖。 |
 
-**二、质量“优秀”（四条都要）**
+### 二、质量“优秀”（四条都要）
 
-| 条件 | | 证据 |
+| 条件 | 状态 | 证据 |
 |---|:-:|---|
-| 一次装好 | ✅ | 不需要安装或配置任何东西；包打开就能用。 |
-| 数据不丢 | ✅ | 会话、设置、模板和测速记录在关闭再打开应用后都在。2026-12-05 在虚拟机里实测：新建一个会话，关闭应用再打开：仍然在。*（这次检查发现了一个 bug，已在提交 `4ce3ef9` 修复：虚拟机里应用数据目录是内存盘，会话以前会丢；现在后端把数据放在应用的私有文件夹，见已知问题。）* |
-| 跑得稳 | ✅ | 在虚拟机里通过声明的动作把核心功能连续跑了两遍（12 次调用，无错误）；CI 里 18 个端到端测试；模型加载并回答时约占 1 GiB 上限中的 650 MB；真实的总管做完了每项核心功能（见下）。 |
-| README 说实话 | ✅ | 用法、和上游的不同、已知问题都在本文件里。 |
+| 一次装好 | 达成 | 不需要安装或配置任何东西；包打开就能用。 |
+| 数据不丢 | 达成 | 会话、设置、模板和测速记录在关闭再打开应用后都在。2026-12-05 在虚拟机里实测：新建一个会话，关闭应用再打开：仍然在。*（这次检查发现了一个 bug，已在提交 `4ce3ef9` 修复：虚拟机里应用数据目录是内存盘，会话以前会丢；现在后端把数据放在应用的私有文件夹，见已知问题。）* |
+| 跑得稳 | 达成 | 在虚拟机里通过声明的动作把核心功能连续跑了两遍（12 次调用，无错误）；CI 里 18 个端到端测试；模型加载并回答时约占 1 GiB 上限中的 650 MB；真实的总管做完了每项核心功能（见下）。 |
+| README 说实话 | 达成 | 用法、和上游的不同、已知问题都在本文件里。 |
 
-**三、得分**
+### 三、得分
 
 | 项目 | 可得 | 自评 | 依据 |
 |---|:-:|:-:|---|
@@ -55,8 +52,6 @@
 | 总管能调用 | +15 | **+15** | 声明了 19 个动作，覆盖每项核心功能；在虚拟机里通过系统代理调用过，**真实的总管**也根据英文日常请求用过它们，包括破坏性动作的确认。 |
 | 新功能（每个 +5，最多 +20） | +20 | **+20** | 相对上游的六个功能（见下），已对照上游提交 `49a84bd` 检查；其中五个是全新的，第六个扩展了标题搜索，所以即使有一个不被计入，封顶所需的四个仍然成立。 |
 | **合计** | **75** | **75** | |
-
----
 
 ## 一览
 
@@ -69,9 +64,7 @@
 | | | E | 带历史记录的速度测试 |
 | | | F | 在消息正文里搜索 |
 
----
-
-## 🔧 改了什么，为什么这样改
+## 改了什么，为什么这样改
 
 Jan 是 Tauri 应用：一个 Rust 进程管理模型、运行 llama.cpp 服务并保存会话，React 页面通过 Tauri IPC 与它通信。这个移植保持 Jan 的结构，把每一部分搬到 Dopame OS 在干净机器上能运行的地方：
 
@@ -88,14 +81,14 @@ Jan 是 Tauri 应用：一个 Rust 进程管理模型、运行 llama.cpp 服务�
 
 其他适配：运行时里 `confirm()`/`prompt()` 不能用，所以删除、重命名等询问都改用页面内对话框。
 
-## 🧩 服务与它们如何通信
+## 服务与它们如何通信
 
 不需要安装任何东西，也不需要网络。
 
 - **后端**（Bun，由 `acdev build` 打包）：`/api/*` 上的 REST（模型、设置、会话、消息、模板、测速记录），JSON 文件存储。
 - **推理**：在页面的 Web Worker 里运行（wllama）。后端不与它通信。
 
-## 📋 核心功能，以及如何逐项验证
+## 核心功能，以及如何逐项验证
 
 1. **看到随包模型并加载。** 右侧面板显示 *Qwen2.5 0.5B Instruct，Q4_0 · 429 MB · Apache-2.0，随应用打包*，以及一行 *模型状态：未加载。* 按 **加载模型**。这一行依次变成 *模型状态：正在加载，第 n/5 部分*、*模型状态：已加载（Qwen2.5 0.5B Instruct），可以开始对话。*，按钮随之消失。
 2. **发送消息，看着回复逐字流出。** 在 **消息** 框里输入，按 **发送**（或回车）。回复一点点出现，生成期间会有 **停止生成** 按钮。结束后状态行显示 *回复完成：N 个 token，X token/秒*，回复下方也显示它用到的参数。如果模型还没加载，会先加载。回复正在生成时可以切到别的会话，它会继续，并保存到正确的会话里。模型最多读 2048 个 token：会话很长时，最早的消息不再交给模型（仍保留在会话里）；单条消息超过这个长度时，只保留开头和结尾，并在状态行里说明。
@@ -106,7 +99,7 @@ Jan 是 Tauri 应用：一个 Rust 进程管理模型、运行 llama.cpp 服务�
    - 关闭再打开应用，会话仍在。
 4. **修改温度等参数，并且会生效。** 在 **参数** 里设置 **温度**（数字框或滑块）、**Top P**、**最大生成长度** 或 **系统提示词**。状态行会确认（*温度已设为 0，下一条消息起生效。*），下一条回复就按它生成；每条回复都显示它用到的数值。刚输入完、还没离开输入框就按发送，这个值也会用在这条消息上。验证方法：温度为 0 时，同一个提示词两次得到相同的文字；温度为 2 时，结果各不相同。
 
-## ✨ 相对上游的新功能
+## 相对上游的新功能
 
 已与上游 `janhq/jan` 提交 `49a84bd` 对照：功能 1–5 在上游都不存在（功能 6 是对已有标题搜索的扩展）；搜过 `web-app/src`、各扩展、`src-tauri`、文档和语言文件。每项功能都有自己的试用步骤。
 
@@ -145,7 +138,7 @@ Jan 是 Tauri 应用：一个 Rust 进程管理模型、运行 llama.cpp 服务�
 
 搜索会找出 *消息内容* 含有该文字的会话（上游的搜索只看标题），显示匹配数量（*找到 N 个匹配“…”的会话*），并在每个结果下显示匹配到的文字。试一试：搜一个只出现在某条回复里的词。
 
-## 🤖 总管（Assistant）支持
+## 总管（Assistant）支持
 
 ### 总管可以操作这个应用
 
@@ -238,7 +231,7 @@ acdev action jan export_conversation '{"threadId":"<list_conversations 返回的
 
 ![通过声明的动作驱动应用](docs/assistant-demo.gif)
 
-## 🧪 测试
+## 测试
 
 <details>
 <summary><b>测试细节</b></summary>
@@ -256,7 +249,7 @@ acdev action jan export_conversation '{"threadId":"<list_conversations 返回的
 
 </details>
 
-## 🔍 独立审查
+## 独立审查
 
 四位审查员各自在代码的只读副本上工作，检查清单取自开源的审查 skill：[zrack/security-audit-skill](https://github.com/zrack/security-audit-skill)（先有证据，每条问题标严重度和把握，写明哪些没查）、[tmthang86/testing-skills](https://github.com/tmthang86/testing-skills)（“假绿”：测试通过了但什么也没证明）和 [saizul/testing-qa-skills](https://github.com/saizul/testing-qa-skills)（覆盖缺口、故意改坏代码的变异检查）。两位查安全和稳健性，两位查测试是否太弱。每一条问题都先在代码里读到（能便宜地复现时就用小脚本复现）再修。（这些 skill 本身没有安装，只借用了它们的方法。）页面里没有 `innerHTML`、`eval` 或 Markdown 渲染器，仓库里也没有密钥或令牌，审查员专门查过这两项。
 
@@ -274,9 +267,7 @@ acdev action jan export_conversation '{"threadId":"<list_conversations 返回的
 
 **看到了但没有改：** 本地 API 没有检查 *Origin*（别的网页能不能访问到后端取决于运行时，这次审查看不到）；选很大的文件导入时会整个读进来；*对比*里的提示词不像聊天消息那样被缩短；对话数量没有上限；模型的 SHA-256 有记录，但加载时只检查大小。这次审查没有运行模型，也没有读运行时和内置的 WebAssembly 引擎。
 
----
-
-## ⚠️ 已知问题与和上游的不同
+## 已知问题与和上游的不同
 
 - **只有一个小模型。** 应用随包带的是 Qwen2.5 0.5B Instruct（Q4_0）。它的回答较短，常常比较简单；选它是为了让整个包在 1 GiB 内离线运行。上游可以下载并运行很多模型，本移植不能添加模型。
 - **速度。** llama.cpp 以单线程 WebAssembly 在页面里运行：在测试过的机器上约 10–16 个 token/秒。“速度测试”会给出你这台电脑的数字。
@@ -286,7 +277,7 @@ acdev action jan export_conversation '{"threadId":"<list_conversations 返回的
 - **总管测试用的是外部模型服务。** 上面真实总管的运行用的是通过 OpenAI 兼容设置接入的 GLM-4.7-Flash 和 MiniMax-M4；免费档有时繁忙，所以有些运行里能看到总管自己的“inference busy”提示。
 - **内存。** 模型加载后约 650 MB；页面里最大的缓冲区放两份就放不下，所以模型是从后端按小范围读取的。
 
-## 🛠 开发
+## 开发
 
 需要 acdev 1.2.3-ces.2（Star Hunter 指南指定的版本；<https://dl.0x00.community/ces/acdev/ces-2/install.sh>）。
 
@@ -299,6 +290,6 @@ acdev test                     # 端到端：真实的应用、窗口和总管�
 bun scripts/gen-actions.js     # 修改 src/action-defs.js 之后运行
 ```
 
-## 🙏 使用过的 AI 工具
+## 使用过的 AI 工具
 
 Claude（Anthropic）协助了这个移植的调研、编码和测试。GLM-4.7-Flash（智谱 AI）和 MiniMax-M4（MiniMax）是上述测试里 Dopame OS 总管背后的模型。
