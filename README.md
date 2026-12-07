@@ -34,7 +34,7 @@ Scored against the rules on the [Star Hunter page](https://0x00.community/zh-CN/
 | Condition | | Evidence |
 |---|:-:|---|
 | Fully packaged | ✅ | The page, the Bun backend, the llama.cpp WebAssembly engine and the model (as five 90 MB chunks) are all in the package; no native program, no database, no network. `acdev build` and `acdev check --platform linux` run in CI on every push. |
-| Runs alone on a clean Dopame OS | ✅ | Pushed into a fresh Dopame OS guest (image `20261203T130147Z`, Linux x86_64) and used there: the model loads in about 2 s, replies stream, conversations are kept. |
+| Runs alone on a clean Dopame OS | ✅ | Pushed into a fresh Dopame OS guest (image `20261203T130147Z`; repeated on 2026-12-07 from a fresh `git clone` on the newest published image `20261205T020004Z` with acdev `1.2.3-ces.2`, Linux x86_64) and used there: the model loads in about 2 s, replies stream, conversations are kept (on the newest image the list of 6 calls ran twice without an error, and 4 conversations were still there after closing and reopening the app). |
 | Every core feature works | ✅ | The four core features below, each with steps; done by a real assistant at least once and by 18 end-to-end tests. |
 
 **2 · Quality "excellent" (all four needed)**
