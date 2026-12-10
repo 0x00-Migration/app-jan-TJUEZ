@@ -4,7 +4,7 @@
 
 **本地、离线的 ChatGPT 式助手：随包模型在页面里运行，会话保存在你自己的电脑上，不需要任何网络。**
 
-[自评分](#自评分) • [核心功能](#核心功能以及如何逐项验证) • [新功能](#相对上游的新功能) • [总管](#总管assistant支持) • [测试](#测试) • [已知问题](#已知问题与和上游的不同) • [English](README.md)
+[验收速查](#验收速查) • [自评分](#自评分) • [核心功能](#核心功能以及如何逐项验证) • [新功能](#相对上游的新功能) • [总管](#总管assistant支持) • [测试](#测试) • [已知问题](#已知问题与和上游的不同) • [English](README.md)
 
 [![Check and build](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml)
 [![End-to-end tests](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml)
@@ -20,7 +20,20 @@
 - **上游：** janhq/jan，`web-app` 0.7.6（提交 `49a84bd`，2026-11-18），Apache-2.0。上游声明保留在 `LICENSE`，其他随包作品列在 `THIRD_PARTY_NOTICES.md`。
 - **随包模型：** Qwen2.5 0.5B Instruct，Q4_0 GGUF（428.7 MB），Apache-2.0，来自 <https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF>。
 - **推理引擎：** 编译成 WebAssembly 的 llama.cpp，通过 [wllama](https://github.com/ngxson/wllama) 4.0.0（MIT）使用，放在 `src/vendor/wllama/`。
-- **平台：** Dopame OS，Linux x86_64；用 acdev `1.2.3-ces.2` 构建和测试。
+- **平台：** Dopame OS，Linux x86_64；用 acdev `1.2.3-ces.2` 构建和测试；主办方的 `1.2.3-ces.7` 下 CI 也通过。
+
+## 验收速查
+
+不需要安装或配置任何东西；模型就在包里。
+
+| # | 核心功能 | 这样做 | 应当看到 |
+|---|---|---|---|
+| 1 | 看到随包模型并加载 | 右侧“模型”面板：**“加载模型”** | 几秒内显示“模型状态：已加载（Qwen2.5 0.5B Instruct），可以开始对话。”，按钮消失 |
+| 2 | 发送消息，看回复流式出现 | 在 **“消息”** 框里输入 → **“发送”** | 回复一个词一个词出现，期间显示“停止生成”；结束后状态行显示“回复完成：N 个 token，X token/秒” |
+| 3 | 新建、重命名、删除会话 | **“新建会话”**；铅笔按钮“重命名会话：…” → 改标题 → **“保存”**；叉号按钮“删除会话：…” → **“删除”** | 列表随之更新；关闭窗口再打开应用，会话仍在 |
+| 4 | 修改温度等参数，并且生效 | 在“参数”里把 **“温度”** 设为 `0` → 同一条消息发两次 | 两条回复逐字相同，每条回复下方显示它用到的数值（温度 0） |
+
+每项核心功能也都是一个动作，例如 `acdev action jan send_message '{"text":"Say hi in three words.","newThread":true}'`。
 
 ## 自评分
 

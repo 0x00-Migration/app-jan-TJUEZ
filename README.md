@@ -4,7 +4,7 @@
 
 **A local, offline ChatGPT-style assistant: a bundled model runs in the page, conversations are kept on your computer, nothing needs a network.**
 
-[Self-assessment](#self-assessment) • [Core features](#core-features-and-how-to-check-each-one) • [New features](#new-features-beyond-upstream) • [Assistant](#assistant-总管-support) • [Tests](#tests) • [Known issues](#known-issues-and-differences-from-upstream) • [中文](README.zh-CN.md)
+[Quick check](#quick-check-for-the-acceptance-run) • [Self-assessment](#self-assessment) • [Core features](#core-features-and-how-to-check-each-one) • [New features](#new-features-beyond-upstream) • [Assistant](#assistant-总管-support) • [Tests](#tests) • [Known issues](#known-issues-and-differences-from-upstream) • [中文](README.zh-CN.md)
 
 [![Check and build](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/check.yml)
 [![End-to-end tests](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml/badge.svg)](https://github.com/0x00-Migration/app-jan-TJUEZ/actions/workflows/e2e.yml)
@@ -20,7 +20,20 @@ A [Star Hunter](https://0x00.community/zh-CN/events/star-hunter/) entry: a Dopam
 - **Upstream:** janhq/jan, `web-app` 0.7.6 (commit `49a84bd`, 2026-11-18), Apache-2.0. The upstream notice is kept in `LICENSE`; the other bundled works are listed in `THIRD_PARTY_NOTICES.md`.
 - **Bundled model:** Qwen2.5 0.5B Instruct, Q4_0 GGUF (428.7 MB), Apache-2.0, from <https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF>.
 - **Inference engine:** llama.cpp compiled to WebAssembly, via [wllama](https://github.com/ngxson/wllama) 4.0.0 (MIT), vendored in `src/vendor/wllama/`.
-- **Platform:** Dopame OS, Linux x86_64; built and tested with acdev `1.2.3-ces.2`.
+- **Platform:** Dopame OS, Linux x86_64; built and tested with acdev `1.2.3-ces.2`; CI also passes with the organisers' `1.2.3-ces.7`.
+
+## Quick check (for the acceptance run)
+
+Nothing to install or configure; the model is inside the package.
+
+| # | Core feature | Do this | You should see |
+|---|---|---|---|
+| 1 | See the bundled model and load it | Right panel *Model*: **Load model** | *Model state: loaded (Qwen2.5 0.5B Instruct). Ready to chat.* within a few seconds; the button disappears |
+| 2 | Send a message and watch the reply stream in | Type in **Message** → **Send** | The reply appears word by word; **Stop generating** is shown meanwhile; then *Reply finished: N tokens, X tokens/s* |
+| 3 | Create, rename and delete conversations | **New conversation**; the pencil *Rename conversation: …* → new title → **Save**; the cross *Delete conversation: …* → **Delete** | The list updates each time; close the window and open the app again: the conversations are still there |
+| 4 | Change temperature and other parameters; they take effect | Under *Parameters* set **Temperature** to `0` → send the same message twice | The two replies are identical, and each reply shows the values it used (`temperature 0`) |
+
+Every core feature is also an action, for example `acdev action jan send_message '{"text":"Say hi in three words.","newThread":true}'`.
 
 ## Self-assessment
 
